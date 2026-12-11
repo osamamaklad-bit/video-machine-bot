@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { selectProducts, saveHistory } from './select.js';
+import { pickCreative } from './creative.js';
 import { writeScript, buildCaption } from './writer.js';
 import { makeVoice } from './voice.js';
 import { renderVideo, downloadImage } from './render.js';
@@ -24,10 +25,10 @@ function log(row) {
 }
 
 /** Script that passes every check, rewriting up to 3 times. */
-async function goodScript(product) {
+async function goodScript(product, hookStyle) {
   let last = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const script = await writeScript(product);
+    const script = await writeScript(product, hookStyle);
     last = checkScript(script, product);
     if (!last.length) return script;
     console.log(`  script attempt ${attempt} rejected: ${last.join('; ')}`);
@@ -35,7 +36,7 @@ async function goodScript(product) {
   throw new Error(`no script passed the checks: ${last.join('; ')}`);
 }
 
-async function makeOne(product) {
+async function makeOne(product, index) {
   const jobDir = path.join(ROOT, 'out', today, product.handle);
   const workDir = path.join(ROOT, 'out', today, product.handle + '-work');
   fs.mkdirSync(workDir, { recursive: true });
@@ -43,8 +44,15 @@ async function makeOne(product) {
   const blocked = productAllowed(product);
   if (blocked) throw new Error(blocked);
 
-  const image = await downloadImage(product.image, path.join(workDir, 'product.jpg'));
-  const script = await goodScript(product);
+  // All product photos (up to 4); a photo that fails to download is skipped
+  const imageFiles = [];
+  for (const [i, url] of (product.images?.length ? product.images : [product.image]).entries()) {
+    try { imageFiles.push(await downloadImage(url, path.join(workDir, `product-${i + 1}.jpg`))); }
+    catch (err) { if (i === 0) throw err; console.log(`  skipped photo ${i + 1}: ${err.message}`); }
+  }
+  const creative = pickCreative(product, index, path.join(ROOT, 'data', 'music'));
+  console.log(`  look: ${creative.style}, hook: ${creative.hook}, photos: ${imageFiles.length}, music: ${creative.music || 'none (add tracks to data/music)'}`);
+  const script = await goodScript(product, creative.hook);
 
   let voiceFile = null, voiceSec = null;
   if (config.voice.enabled) {
@@ -53,11 +61,11 @@ async function makeOne(product) {
     if (voiceSec > 26) throw new Error(`voice-over is ${voiceSec.toFixed(1)}s, longer than 26s`);
   }
 
-  const musicDir = path.join(ROOT, 'data', 'music');
-  const tracks = fs.existsSync(musicDir) ? fs.readdirSync(musicDir).filter(f => /\.(mp3|m4a|wav)$/i.test(f)).sort() : [];
-  const musicFile = tracks.length ? path.join(musicDir, tracks[product.handle.length % tracks.length]) : null;
 
-  const { file, seconds } = await renderVideo({ jobDir, product, script, voiceFile, voiceSec, musicFile, imageFile: image });
+  const { file, seconds } = await renderVideo({
+    jobDir, product, script, voiceFile, voiceSec, imageFiles,
+    musicFile: creative.musicFile, style: creative.style, sticker: creative.sticker,
+  });
   const caption = buildCaption(script, product);
   fs.writeFileSync(path.join(workDir, 'script.json'), JSON.stringify({ product, script, caption }, null, 2));
   fs.writeFileSync(path.join(workDir, 'caption.txt'), caption);
@@ -71,7 +79,10 @@ async function makeOne(product) {
   const up = config.output.reelsDir()
     ? saveToLocalDrive({ file, name, description: caption })
     : await uploadToDrive({ file, name, description: caption });
-  saveHistory(product.id, { handle: product.handle, driveUrl: up.url, hook: script.hook });
+  saveHistory(product.id, {
+    handle: product.handle, driveUrl: up.url, hook: script.hook,
+    style: creative.style, hookStyle: creative.hook, music: creative.music,
+  });
   if (!config.output.keepLocal) fs.rmSync(jobDir, { recursive: true, force: true });
   return { file, seconds, url: up.url, caption };
 }
@@ -83,10 +94,10 @@ if (!products.length) {
 }
 
 let ok = 0;
-for (const p of products) {
+for (const [index, p] of products.entries()) {
   console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)`);
   try {
-    const r = await makeOne(p);
+    const r = await makeOne(p, index);
     ok++;
     console.log(`  ✓ ${r.seconds}s video → ${r.url}\n  local: ${r.file}`);
     log({ title: p.title, handle: p.handle, result: DRY ? 'dry' : 'uploaded', seconds: r.seconds, url: r.url });

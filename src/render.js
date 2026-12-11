@@ -13,10 +13,14 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
  * Build a job folder from the template and render it to MP4.
  * voiceFile and voiceSec are optional; musicFile is optional.
  */
-export async function renderVideo({ jobDir, product, script, voiceFile, voiceSec, musicFile, imageFile }) {
+export async function renderVideo({ jobDir, product, script, voiceFile, voiceSec, musicFile, imageFiles, style = 'blush', sticker = 'icon-mark-outline' }) {
   fs.rmSync(jobDir, { recursive: true, force: true });
   fs.cpSync(TEMPLATE, jobDir, { recursive: true });
-  fs.copyFileSync(imageFile, path.join(jobDir, 'assets', 'product.jpg'));
+  const shots = imageFiles.map((f, i) => {
+    const name = `product-${i + 1}${path.extname(f) || '.jpg'}`;
+    fs.copyFileSync(f, path.join(jobDir, 'assets', name));
+    return `<img class="shot" src="assets/${name}" alt="" />`;
+  }).join('');
 
   // Length follows the voice-over: voice + end card, between 12 and 30 seconds
   const END_LEN = 3;
@@ -48,7 +52,10 @@ export async function renderVideo({ jobDir, product, script, voiceFile, voiceSec
     .replaceAll('{{PRICE}}', esc(fmt(product.price)))
     .replaceAll('{{OLD_PRICE}}', product.compareAt ? esc(`بدل ${fmt(product.compareAt)}`) : '')
     .replaceAll('{{OLD_PRICE_STYLE}}', product.compareAt ? '' : 'display:none')
-    .replaceAll('{{AUDIO}}', audio);
+    .replaceAll('{{AUDIO}}', audio)
+    .replaceAll('{{SHOTS}}', shots)
+    .replaceAll('{{STYLE}}', style)
+    .replaceAll('{{STICKER}}', sticker);
   fs.writeFileSync(path.join(jobDir, 'index.html'), html);
 
   const out = path.join(jobDir, 'video.mp4');

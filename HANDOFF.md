@@ -63,6 +63,7 @@ src/sample.js   Renders the template with sample data, no keys (npm run sample)
 - `npm start`/`npm run dry` run `src/update.js` first: `git pull --ff-only` (+ `npm install` if the lockfile changed). Skips on local edits, offline or `AUTO_UPDATE=off`; never fails the run. The PC only gets changes once they're merged to the branch it tracks (main).
 - 2026-12-11: first real `npm run dry` passed on the user's Windows PC.
 - Output option chosen by the user: Google Drive for desktop. `REELS_LOCAL_DIR` = local path of the "ريلز" folder; the worker copies `<name>.mp4` + `<name>.txt` (caption) there. `apps-script/CaptionFromTxt.gs` goes into the user's posting script; one call at the top of `scheduleReelsNow()` copies the .txt into the video's description. The Receiver remains as option 2.
+- Creative variety (PR after #6): 4 looks in `template/index.html` (`data-style` blush/red/aqua/clean, each with its own colours and motion), hook styles (question/problem/tip/offer) in `src/creative.js`, music + look + hook rotate least-recently-used via `data/history.json`, up to 4 product photos crossfade. Brand assets in `template/brand/` come from the Drive folder "PETFRIEND branding" (logo mark, wordmark, pattern, cat/dog/bowl icons). `npm run sample -- --all` renders all looks.
 - The cloud sandbox can't reach *.myshopify.com or cdn.shopify.com, so real runs happen on the user's PC.
 
 ## Next tasks, in order

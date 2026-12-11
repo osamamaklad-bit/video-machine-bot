@@ -57,6 +57,7 @@ query($after: String, $q: String) {
     nodes {
       id title handle productType vendor totalInventory onlineStoreUrl
       featuredMedia { preview { image { url } } }
+      media(first: 6) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 1) { nodes { price compareAtPrice } }
     }
     pageInfo { hasNextPage endCursor }
@@ -84,6 +85,7 @@ export async function getProducts() {
         vendor: p.vendor || '',
         stock: p.totalInventory,
         image: img,
+        images: [img, ...(p.media?.nodes || []).map(m => m.image?.url).filter(u => u && u !== img)].slice(0, 4),
         price,
         compareAt: compareAt > price ? compareAt : null,
         url: p.onlineStoreUrl || `${config.storeUrl}/products/${p.handle}`,
