@@ -28,7 +28,7 @@ function log(row) {
 async function goodScript(product, hookStyle) {
   let last = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const script = await writeScript(product, hookStyle);
+    const script = await writeScript(product, hookStyle, last);
     last = checkScript(script, product);
     if (!last.length) return script;
     console.log(`  script attempt ${attempt} rejected: ${last.join('; ')}`);
@@ -93,8 +93,10 @@ if (!products.length) {
   process.exit(0);
 }
 
-let ok = 0;
-for (const [index, p] of products.entries()) {
+let ok = 0, tried = 0;
+for (const p of products) {
+  if (ok >= config.select.videosPerRun || tried >= config.select.videosPerRun + 3) break;
+  const index = tried++;
   console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)`);
   try {
     const r = await makeOne(p, index);
@@ -106,5 +108,5 @@ for (const [index, p] of products.entries()) {
     log({ title: p.title, handle: p.handle, result: 'failed', note: err.message });
   }
 }
-console.log(`\nDone: ${ok}/${products.length} videos${DRY ? ' (dry run, nothing uploaded)' : ''}.`);
+console.log(`\nDone: ${ok}/${config.select.videosPerRun} videos (${tried} products tried)${DRY ? ' (dry run, nothing uploaded)' : ''}.`);
 process.exit(ok ? 0 : 1);

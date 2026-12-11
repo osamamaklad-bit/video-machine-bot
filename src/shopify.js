@@ -55,7 +55,7 @@ const PRODUCTS_QUERY = `
 query($after: String, $q: String) {
   products(first: 100, after: $after, query: $q) {
     nodes {
-      id title handle productType vendor totalInventory onlineStoreUrl
+      id title handle productType vendor totalInventory onlineStoreUrl tags
       featuredMedia { preview { image { url } } }
       media(first: 6) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 1) { nodes { price compareAtPrice } }
@@ -82,6 +82,7 @@ export async function getProducts() {
         title: p.title,
         handle: p.handle,
         type: p.productType || '',
+        tags: p.tags || [],
         vendor: p.vendor || '',
         stock: p.totalInventory,
         image: img,

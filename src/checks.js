@@ -6,13 +6,36 @@ const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.
 const ARABIC = /[؀-ۿ]/;
 const DIGITS = /[0-9٠-٩۰-۹]+/g;
 
+// Health products, found by product type, tags or name (English and Arabic). Any match → the
+// product needs vet-approved claims in data/claims.json before it gets a video.
+const HEALTH = {
+  deworming: /de-?worm|wormx|drontal|prazi|tenizol|milbemax|ديدان|طارد/i,
+  fleas: /flea|tick|parasit|mites|no fleas|spot-?on|pipette|revolution|simparica|nexgard|bravecto|frontline|fipet|kafrobeed|bars for dogs|براغيث|قراد|حشرات/i,
+  supplements: /supplement|vitamin|immun|calm|cod liver|omega|مكمل|فيتامين/i,
+  medicine: /medicine|tablet|\btabs?\b|drops|ointment|antibiotic|syrup|دواء|علاج|أقراص|نقط/i,
+  'vet diet': /renal|urinary|hepatic|gastro|prescription|veterinary diet|royal canin/i,
+};
+
+/** Health category of a product, or null. */
+export function healthCategory(product) {
+  const text = [product.title, product.type, ...(product.tags || [])].join(' | ');
+  for (const [cat, re] of Object.entries(HEALTH)) if (re.test(text)) return cat;
+  return null;
+}
+
 /** Is this product allowed at all? Health products need vet-approved claims first. */
 export function productAllowed(product) {
-  const type = product.type.toLowerCase();
-  if (claims.health_types.includes(type) && !(claims.approved[type] || []).length) {
-    return `"${product.type}" is a health product with no approved claims in data/claims.json`;
+  const cat = healthCategory(product);
+  if (cat && !(claims.vet_approved && (claims.approved[cat] || []).length)) {
+    return `"${product.title}" is a ${cat} product; it needs vet-approved claims in data/claims.json first`;
   }
   return null;
+}
+
+/** Approved claims for a product (empty for non-health products). */
+export function approvedClaims(product) {
+  const cat = healthCategory(product);
+  return cat && claims.vet_approved ? claims.approved[cat] || [] : [];
 }
 
 /** Problems with a script, as a list of plain sentences (empty = pass). */

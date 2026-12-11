@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { config } from './config.js';
 import { withModels } from './gemini.js';
 import { HOOKS } from './creative.js';
+import { healthCategory, approvedClaims } from './checks.js';
 
 const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.meta.url), 'utf8'));
 
@@ -18,10 +19,9 @@ const SCHEMA = {
   required: ['hook', 'lines', 'cta', 'voiceover', 'caption', 'hashtags'],
 };
 
-function buildPrompt(p, hookStyle) {
-  const type = p.type.toLowerCase();
-  const isHealth = claims.health_types.includes(type);
-  const approved = claims.approved[type] || [];
+function buildPrompt(p, hookStyle, feedback = []) {
+  const isHealth = Boolean(healthCategory(p));
+  const approved = approvedClaims(p);
   return `أنت كاتب إعلانات لمتجر PetFriend في مصر (مستلزمات قطط وكلاب، وعنده عيادة بيطرية).
 اكتب سكريبت فيديو ريلز قصير (15 ثانية) بالعامية المصرية للمنتج ده:
 
@@ -31,10 +31,10 @@ function buildPrompt(p, hookStyle) {
 ${p.compareAt ? '- عليه خصم دلوقتي' : ''}
 
 القواعد:
-- hook: جملة تشد في أول ثانيتين، 8 كلمات بالكتير. ${HOOKS[hookStyle] || HOOKS.question}
+- hook: جملة تشد في أول ثانيتين، 8 كلمات بالكتير و**35 حرف بالكتير** (بالمسافات). ${HOOKS[hookStyle] || HOOKS.question}
 - خلّي الـ voiceover يمشي بنفس أسلوب الـ hook، وبلاش تبدأ بـ "هل" أو "يا" كل مرة.
-- lines: 3 مميزات قصيرة، كل واحدة 9 كلمات بالكتير، عملية ومن اسم المنتج ونوعه بس. متخترعش مواصفات مش مذكورة.
-- cta: دعوة للشراء 5 كلمات بالكتير.
+- lines: 3 مميزات قصيرة، كل واحدة 9 كلمات و**45 حرف بالكتير**، عملية ومن اسم المنتج ونوعه بس. متخترعش مواصفات مش مذكورة.
+- cta: دعوة للشراء من 2 لـ 3 كلمات و**20 حرف بالكتير**، زي: "اطلبه دلوقتي" أو "متاح على الموقع".
 - voiceover: النص اللي هيتقري بصوت، من 30 لـ 45 كلمة، عامية مصرية طبيعية، من غير أرقام ولا أسعار.
 - caption: كابشن البوست، من 2 لـ 4 سطور قصيرة، وآخر سطر بالظبط: "اطلب دلوقتي من اللينك في البايو 🛒". من غير هاشتاجات.
 - hashtags: من 4 لـ 8 هاشتاجات، أولهم #PetFriend، ومن غير مسافات جوه الهاشتاج.
@@ -44,6 +44,7 @@ ${isHealth
     : '- ممنوع أي ادعاءات صحية أو طبية.'}
 - ممنوع الكلمات دي: ${claims.blocked.join('، ')}.
 
+${feedback.length ? `\nالمحاولة اللي فاتت اترفضت للأسباب دي، صلّحها:\n- ${feedback.join('\n- ')}\n` : ''}
 رجّع JSON بس بالمفاتيح: hook, lines, cta, voiceover, caption, hashtags.`;
 }
 
@@ -112,8 +113,8 @@ async function claudeWrite(prompt) {
 }
 
 /** Script for one product. Prices are added by code, never by the AI. */
-export async function writeScript(product, hookStyle = 'question') {
-  const prompt = buildPrompt(product, hookStyle);
+export async function writeScript(product, hookStyle = 'question', feedback = []) {
+  const prompt = buildPrompt(product, hookStyle, feedback);
   const raw = config.writer.provider === 'claude' ? await claudeWrite(prompt) : await geminiWrite(prompt);
   return normalize(raw);
 }
@@ -127,7 +128,7 @@ export function normalize(s) {
   return {
     hook: clean(s.hook),
     lines: (s.lines || []).slice(0, 3).map(clean),
-    cta: clean(s.cta),
+    cta: clean(s.cta).length <= 25 ? clean(s.cta) : 'اطلبه دلوقتي',
     voiceover: clean(s.voiceover),
     caption: String(s.caption || '').trim(),
     hashtags: tags.slice(0, 8),
