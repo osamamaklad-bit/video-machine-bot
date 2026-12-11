@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "PetFriend Stores automated video pipeline",
   "scripts": {
-    "start": "node --env-file=.env src/run.js",
-    "dry": "node --env-file=.env src/run.js --dry",
+    "start": "node src/update.js && node --env-file=.env src/run.js",
+    "dry": "node src/update.js && node --env-file=.env src/run.js --dry",
     "sample": "node src/sample.js",
     "check": "npx hyperframes check out/sample",
     "doctor": "node --env-file=.env src/doctor.js"

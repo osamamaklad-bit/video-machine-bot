@@ -33,6 +33,7 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
 | Command | What it does |
 | --- | --- |
 | `npm run sample` | Renders the template with sample data, no keys needed. Use after design edits. |
+| (auto-update) | `npm start` and `npm run dry` first run `git pull` to get the latest code from GitHub. Skipped if you edited code locally or are offline. Set `AUTO_UPDATE=off` to stop it. |
 | `npm run doctor` | Checks Shopify, Gemini text and Gemini TTS one by one. `-- --voices` also saves voice samples in `out/`. |
 | `npm run dry` | Full run, but nothing is uploaded. Videos and captions stay in `out/<date>/`. |
 | `npm start` | Full run: uploads to Drive. |

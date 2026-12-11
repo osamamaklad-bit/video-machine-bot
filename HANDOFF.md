@@ -60,6 +60,7 @@ src/sample.js   Renders the template with sample data, no keys (npm run sample)
 - Gemini text: now sends `responseJsonSchema`, falls back to `responseSchema` on a 400; skips thought parts; tolerates ```json fences.
 - Gemini TTS: 3.8 TTS takes `voiceConfig.voice` and `speech_metadata.style`, and reads `text` verbatim (the old Arabic instruction prefix would have been spoken). It returns a full WAV, which the old code wrapped in a second header. Both fixed, with a fallback to the old request shape. `Kore` is a valid voice; Egyptian Arabic is supported.
 - `npm run doctor` checks each service; `npm run doctor -- --voices` saves 8 voice samples.
+- `npm start`/`npm run dry` run `src/update.js` first: `git pull --ff-only` (+ `npm install` if the lockfile changed). Skips on local edits, offline or `AUTO_UPDATE=off`; never fails the run. The PC only gets changes once they're merged to the branch it tracks (main).
 - The cloud sandbox can't reach *.myshopify.com or cdn.shopify.com, so real runs happen on the user's PC.
 
 ## Next tasks, in order
