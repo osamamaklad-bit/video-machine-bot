@@ -72,7 +72,7 @@ src/sample.js   Renders the template with sample data, no keys (npm run sample)
 - [ ] Compare 10 Gemini vs 10 Claude scripts; set the default writer.
 - [ ] Vet clinic fills `data/claims.json` (approved claims per health product type).
 - [ ] Deploy the receiver; run `npm start` once; confirm the posting script's `scheduleReelsNow` picks the file up with the right caption.
-- [ ] Schedule the worker daily (cron or Windows Task Scheduler), before the posting script's daily run.
+- [x] Schedule the worker daily: `schedule-daily.bat` → `scripts/schedule-windows.ps1` (daily 09:00 + at log-on, StartWhenAvailable); `run.js` skips if today's videos are already in `out/log.csv`. The .ps1 hasn't been run on Windows by Claude (no PowerShell in the sandbox).
 - [ ] Background removal for packs that aren't on white (rembg, free). The template currently uses `mix-blend-mode: multiply` to drop white backgrounds.
 - [ ] More templates: offer, bundle, how-to-choose, restock, care tip (organic should be about 70% useful tips, 30% selling).
 - [ ] Vision check on rendered frames (cheap model: is the pack intact, is the text readable?).

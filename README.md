@@ -34,6 +34,7 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
 | --- | --- |
 | `npm run sample` | Renders the template with sample data, no keys needed. Use after design edits. |
 | (auto-update) | `npm start` and `npm run dry` first run `git pull` to get the latest code from GitHub. Skipped if you edited code locally or are offline. Set `AUTO_UPDATE=off` to stop it. |
+| `schedule-daily.bat` | Windows: double-click once to run `npm start` every day at 09:00 (or `schedule-daily.bat 08:30`). If the PC was off, it runs at the next log-on. Only one batch per day; `npm start -- --force` makes more. Output in `out/task.log`. |
 | `npm run doctor` | Checks Shopify, Gemini text and Gemini TTS one by one. `-- --voices` also saves voice samples in `out/`. |
 | `npm run sample -- --all` | Renders all 4 looks (blush, red, aqua, clean). `--style red` for one, `--photo file.jpg` to use your own photo. |
 | `npm run dry` | Full run, but nothing is uploaded. Videos and captions stay in `out/<date>/`. |
