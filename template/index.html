@@ -12,53 +12,95 @@
       @font-face { font-family: "Cairo"; font-weight: 700; src: url("assets/fonts/cairo-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
       @font-face { font-family: "Cairo"; font-weight: 900; src: url("assets/fonts/cairo-latin-900-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
 
-      /* PetFriend brand kit */
+      /* PetFriend brand kit (assets in brand/ come from the "PETFRIEND branding" Drive folder) */
       :root {
         --red: #e3041c;
         --aqua: #8ef5fc;
         --blush: #ffeeeb;
         --white: #ffffff;
         --ink: #111111;
+        /* per-style colours, overridden below */
+        --bg: var(--blush);
+        --text: var(--ink);
+        --line-bg: var(--white);
+        --line-text: var(--ink);
+        --end-bg: var(--red);
+        --end-text: var(--white);
+        --end-accent: var(--aqua);
       }
-      * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--blush); }
-      #root { position: relative; width: 1080px; height: 1920px; font-family: "Cairo", sans-serif; color: var(--ink); overflow: hidden; }
-      .clip { position: absolute; inset: 0; }
+      body[data-style="red"]   { --bg: var(--red);   --text: var(--white); --line-bg: var(--white); --line-text: var(--red);  --end-bg: var(--ink);   --end-text: var(--white); --end-accent: var(--aqua); }
+      body[data-style="aqua"]  { --bg: var(--aqua);  --text: var(--ink);   --line-bg: var(--ink);   --line-text: var(--white); --end-bg: var(--red);  --end-text: var(--white); --end-accent: var(--aqua); }
+      body[data-style="clean"] { --bg: var(--white); --text: var(--ink);   --line-bg: var(--ink);   --line-text: var(--white); --end-bg: var(--blush); --end-text: var(--ink); --end-accent: var(--red); }
 
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+      #root { position: relative; width: 1080px; height: 1920px; font-family: "Cairo", sans-serif; color: var(--text); overflow: hidden; }
+      .clip { position: absolute; inset: 0; }
+      #scene { background: var(--bg); }
+
+      /* Background: brand pattern + soft blobs */
+      #pattern { position: absolute; inset: -200px; background: url("brand/pattern.png") repeat; background-size: 900px auto; opacity: 0.06; }
+      body[data-style="red"] #pattern   { filter: brightness(0) invert(1); opacity: 0.12; }
+      body[data-style="aqua"] #pattern  { opacity: 0.10; }
+      body[data-style="clean"] #pattern { opacity: 0.05; }
       .blob { position: absolute; border-radius: 50%; }
       #blob-a { width: 900px; height: 900px; background: var(--aqua); opacity: 0.55; top: -260px; left: -320px; }
       #blob-b { width: 700px; height: 700px; background: var(--white); opacity: 0.8; bottom: 120px; right: -260px; }
+      body[data-style="red"] .blob, body[data-style="clean"] .blob { display: none; }
+      body[data-style="aqua"] #blob-a { background: var(--white); opacity: 0.45; }
+      #band { position: absolute; display: none; left: -200px; right: -200px; top: 1180px; height: 360px; background: var(--red); transform: rotate(-7deg); }
+      body[data-style="aqua"] #band { display: block; }
 
-      #brand { position: absolute; top: 96px; width: 100%; text-align: center; font-size: 40px; font-weight: 900; color: var(--red); letter-spacing: 1px; direction: ltr; }
+      /* Logo on a white pill so it reads on every background */
+      #logo { position: absolute; top: 70px; left: 50%; width: 300px; margin-left: -150px; background: var(--white); border-radius: 40px; padding: 14px 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.10); }
+      #logo img { width: 100%; display: block; }
 
-      #hook { position: absolute; top: 170px; left: 70px; right: 70px; text-align: center; font-size: 84px; line-height: 1.25; font-weight: 900; }
+      #hook { position: absolute; top: 250px; left: 70px; right: 70px; text-align: center; font-size: 82px; line-height: 1.25; font-weight: 900; }
+      body[data-style="clean"] #hook span { box-shadow: inset 0 -26px 0 rgba(227, 4, 28, 0.25); }
 
-      #card { position: absolute; top: 400px; left: 100px; width: 880px; height: 880px; mix-blend-mode: multiply; }
-      #product { width: 100%; height: 100%; object-fit: contain; }
+      /* Product photos: one or more, crossfading */
+      #card { position: absolute; top: 500px; left: 120px; width: 840px; height: 780px; }
+      body[data-style="blush"] #card, body[data-style="clean"] #card { mix-blend-mode: multiply; }
+      body[data-style="red"] #card, body[data-style="aqua"] #card { background: var(--white); border-radius: 56px; box-shadow: 0 30px 70px rgba(0,0,0,0.22); padding: 30px; }
+      body[data-style="aqua"] #card { transform: rotate(3deg); }
+      .shot { position: absolute; inset: 30px; width: calc(100% - 60px); height: calc(100% - 60px); object-fit: contain; opacity: 0; }
 
-      #badge { position: absolute; top: 520px; left: 90px; width: 270px; height: 270px; border-radius: 50%; background: var(--red); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-8deg); box-shadow: 0 18px 40px rgba(227, 4, 28, 0.28); }
+      #sticker { position: absolute; top: 470px; right: 60px; width: 210px; transform: rotate(10deg); }
+      body[data-style="red"] #sticker { background: var(--white); border-radius: 50%; padding: 26px; width: 230px; }
+
+      #badge { position: absolute; top: 1110px; left: 70px; width: 270px; height: 270px; border-radius: 50%; background: var(--red); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-8deg); box-shadow: 0 18px 40px rgba(227, 4, 28, 0.28); }
+      body[data-style="aqua"] #badge { background: var(--ink); box-shadow: 0 18px 40px rgba(0,0,0,0.3); }
+      body[data-style="red"] #badge { background: var(--white); color: var(--red); box-shadow: 0 18px 40px rgba(0,0,0,0.25); }
       #price { font-size: 76px; font-weight: 900; line-height: 1; }
       #currency { font-size: 34px; font-weight: 700; line-height: 1.3; }
       #old-price { font-size: 34px; font-weight: 700; text-decoration: line-through; opacity: 0.8; line-height: 1.2; }
 
-      #lines { position: absolute; top: 1290px; left: 80px; right: 80px; height: 230px; }
-      .line { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--white); border-radius: 36px; padding: 0 48px; font-size: 58px; line-height: 1.3; font-weight: 700; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08); }
+      #lines { position: absolute; top: 1440px; left: 80px; right: 80px; height: 230px; }
+      .line { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--line-bg); color: var(--line-text); border-radius: 36px; padding: 0 48px; font-size: 58px; line-height: 1.3; font-weight: 700; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.10); opacity: 0; }
 
-      #endcard { background: var(--red); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 28px; padding: 0 90px; }
+      /* End card */
+      #endcard { background: var(--end-bg); color: var(--end-text); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 30px; padding: 0 90px; }
+      #end-mark { width: 230px; height: 230px; background: var(--white); border-radius: 50%; padding: 38px; }
+      #end-mark img { width: 100%; height: 100%; object-fit: contain; display: block; }
       #cta { font-size: 96px; font-weight: 900; line-height: 1.2; }
       #end-name { font-size: 46px; font-weight: 700; opacity: 0.95; }
       #url { font-size: 52px; font-weight: 900; direction: ltr; background: var(--white); color: var(--red); padding: 10px 44px; border-radius: 60px; }
-      #end-brand { font-size: 44px; font-weight: 900; direction: ltr; color: var(--aqua); }
+      body[data-style="clean"] #url { background: var(--red); color: var(--white); }
+      #end-logo { width: 380px; background: var(--white); border-radius: 40px; padding: 14px 28px; }
+      #end-logo img { width: 100%; display: block; }
     </style>
   </head>
-  <body>
+  <body data-style="{{STYLE}}">
     <div id="root" data-composition-id="main" data-start="0" data-duration="{{D}}" data-width="1080" data-height="1920">
       <div id="scene" class="clip" data-start="0" data-duration="{{D}}" data-track-index="0">
+        <div id="pattern"></div>
         <div id="blob-a" class="blob"></div>
         <div id="blob-b" class="blob"></div>
-        <div id="brand">PetFriend</div>
-        <h1 id="hook">{{HOOK}}</h1>
-        <div id="card"><img id="product" src="assets/product.jpg" alt="" /></div>
+        <div id="band"></div>
+        <div id="logo"><img src="brand/wordmark.png" alt="PetFriend" /></div>
+        <h1 id="hook"><span>{{HOOK}}</span></h1>
+        <div id="card">{{SHOTS}}</div>
+        <img id="sticker" src="brand/{{STICKER}}.png" alt="" />
         <div id="badge">
           <div id="price">{{PRICE}}</div>
           <div id="currency">جنيه</div>
@@ -71,47 +113,77 @@
         </div>
       </div>
       <div id="endcard" class="clip" data-start="{{END_AT}}" data-duration="{{END_LEN}}" data-track-index="1">
+        <div id="end-mark"><img src="brand/mark.svg" alt="" /></div>
         <div id="cta">{{CTA}}</div>
         <div id="end-name">{{NAME}}</div>
         <div id="url">petfriendstores.com</div>
-        <div id="end-brand">PetFriend</div>
+        <div id="end-logo"><img src="brand/wordmark.png" alt="PetFriend" /></div>
       </div>
       {{AUDIO}}
     </div>
     <script>
       const D = {{D}};
       const END = {{END_AT}};
+      const STYLE = "{{STYLE}}";
       const lineStart = 2.6;
       const step = (END - lineStart) / 3;
 
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
 
+      // Each style has its own motion language
+      const IN = {
+        blush: { from: { opacity: 0, scale: 0.6 }, ease: "back.out(1.6)", dur: 0.8 },          // pop
+        red:   { from: { opacity: 0, x: 420, rotation: 8 }, ease: "power4.out", dur: 0.7 },      // slide in from the right
+        aqua:  { from: { opacity: 0, scale: 1.5 }, ease: "expo.out", dur: 0.6 },                 // zoom punch
+        clean: { from: { opacity: 0, y: 160 }, ease: "power3.out", dur: 0.9 },                    // rise
+      }[STYLE] || { from: { opacity: 0, scale: 0.6 }, ease: "back.out(1.6)", dur: 0.8 };
+      const LINE_IN = {
+        blush: { opacity: 0, y: 40 },
+        red:   { opacity: 0, x: 300 },
+        aqua:  { opacity: 0, scale: 0.4, rotation: -4 },
+        clean: { opacity: 0, y: 60 },
+      }[STYLE] || { opacity: 0, y: 40 };
+
       // Background drift for the whole film
+      tl.fromTo("#pattern", { x: 0, y: 0 }, { x: -120, y: -200, duration: D, ease: "none" }, 0);
       tl.fromTo("#blob-a", { x: 0, y: 0 }, { x: 60, y: 40, duration: D, ease: "none" }, 0);
       tl.fromTo("#blob-b", { x: 0, y: 0 }, { x: -50, y: -30, duration: D, ease: "none" }, 0);
 
-      // Hook and product
-      tl.fromTo("#brand", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.1);
-      tl.fromTo("#hook", { opacity: 0, y: -60, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.2);
-      tl.fromTo("#card", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.6)" }, 0.5);
-      tl.fromTo("#product", { scale: 1 }, { scale: 1.07, duration: END - 1.3, ease: "none" }, 1.3);
+      // Logo, hook and product
+      tl.fromTo("#logo", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.1);
+      tl.fromTo("#hook", { ...IN.from }, { opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, duration: IN.dur, ease: IN.ease }, 0.2);
+      const cardRot = STYLE === "aqua" ? 3 : 0;
+      tl.fromTo("#card", { ...IN.from }, { opacity: 1, x: 0, y: 0, scale: 1, rotation: cardRot, duration: IN.dur, ease: IN.ease }, 0.55);
+      tl.fromTo("#sticker", { opacity: 0, scale: 0, rotation: -30 }, { opacity: 1, scale: 1, rotation: 10, duration: 0.6, ease: "back.out(2.2)" }, 1.0);
+      tl.to("#sticker", { rotation: -6, duration: 1.2, yoyo: true, repeat: Math.max(1, Math.floor((END - 1.6) / 1.2) - 1), ease: "sine.inOut" }, 1.6);
+
+      // Photos: each one gets an equal slot with a slow push-in; crossfade between them
+      const shots = gsap.utils.toArray(".shot");
+      const t0 = 0.55, span = END - t0, slot = span / shots.length;
+      shots.forEach((el, i) => {
+        const s = t0 + i * slot;
+        tl.fromTo(el, { opacity: i === 0 ? 1 : 0 }, { opacity: 1, duration: i === 0 ? 0.01 : 0.45, ease: "power1.inOut" }, i === 0 ? s : s - 0.2);
+        tl.fromTo(el, { scale: 1 }, { scale: 1.08, duration: slot + 0.4, ease: "none" }, s);
+        if (i < shots.length - 1) tl.to(el, { opacity: 0, duration: 0.45, ease: "power1.inOut" }, s + slot - 0.2);
+      });
 
       // Price badge
       tl.fromTo("#badge", { opacity: 0, scale: 0.2, rotation: -40 }, { opacity: 1, scale: 1, rotation: -8, duration: 0.6, ease: "back.out(2)" }, 1.6);
-      tl.to("#badge", { scale: 1.08, duration: 0.25, yoyo: true, repeat: 1, ease: "power1.inOut" }, lineStart + step * 2);
+      tl.to("#badge", { scale: 1.1, duration: 0.25, yoyo: true, repeat: 1, ease: "power1.inOut" }, lineStart + step * 2);
 
       // Benefit lines, one at a time
       ["#l1", "#l2", "#l3"].forEach((id, i) => {
         const t = lineStart + i * step;
-        tl.fromTo(id, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, t);
+        tl.fromTo(id, { ...LINE_IN }, { opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, duration: 0.45, ease: "power3.out" }, t);
         if (i < 2) tl.to(id, { opacity: 0, y: -30, duration: 0.3, ease: "power2.in" }, t + step - 0.3);
       });
 
       // End card
       tl.fromTo("#endcard", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "power3.out" }, END);
-      tl.fromTo("#cta", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.8)" }, END + 0.3);
-      tl.fromTo(["#end-name", "#url", "#end-brand"], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.15, ease: "power2.out" }, END + 0.6);
+      tl.fromTo("#end-mark", { opacity: 0, scale: 0.3, rotation: -90 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.6, ease: "back.out(1.8)" }, END + 0.2);
+      tl.fromTo("#cta", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.8)" }, END + 0.4);
+      tl.fromTo(["#end-name", "#url", "#end-logo"], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.15, ease: "power2.out" }, END + 0.7);
 
       window.__timelines["main"] = tl;
       tl.seek(0);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { config } from './config.js';
 import { withModels } from './gemini.js';
+import { HOOKS } from './creative.js';
 
 const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.meta.url), 'utf8'));
 
@@ -17,7 +18,7 @@ const SCHEMA = {
   required: ['hook', 'lines', 'cta', 'voiceover', 'caption', 'hashtags'],
 };
 
-function buildPrompt(p) {
+function buildPrompt(p, hookStyle) {
   const type = p.type.toLowerCase();
   const isHealth = claims.health_types.includes(type);
   const approved = claims.approved[type] || [];
@@ -30,7 +31,8 @@ function buildPrompt(p) {
 ${p.compareAt ? '- عليه خصم دلوقتي' : ''}
 
 القواعد:
-- hook: جملة تشد في أول ثانيتين، 8 كلمات بالكتير. سؤال أو مشكلة يعرفها صاحب القطة/الكلب.
+- hook: جملة تشد في أول ثانيتين، 8 كلمات بالكتير. ${HOOKS[hookStyle] || HOOKS.question}
+- خلّي الـ voiceover يمشي بنفس أسلوب الـ hook، وبلاش تبدأ بـ "هل" أو "يا" كل مرة.
 - lines: 3 مميزات قصيرة، كل واحدة 9 كلمات بالكتير، عملية ومن اسم المنتج ونوعه بس. متخترعش مواصفات مش مذكورة.
 - cta: دعوة للشراء 5 كلمات بالكتير.
 - voiceover: النص اللي هيتقري بصوت، من 30 لـ 45 كلمة، عامية مصرية طبيعية، من غير أرقام ولا أسعار.
@@ -110,8 +112,8 @@ async function claudeWrite(prompt) {
 }
 
 /** Script for one product. Prices are added by code, never by the AI. */
-export async function writeScript(product) {
-  const prompt = buildPrompt(product);
+export async function writeScript(product, hookStyle = 'question') {
+  const prompt = buildPrompt(product, hookStyle);
   const raw = config.writer.provider === 'claude' ? await claudeWrite(prompt) : await geminiWrite(prompt);
   return normalize(raw);
 }
