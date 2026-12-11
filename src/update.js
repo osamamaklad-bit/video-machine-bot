@@ -1,5 +1,5 @@
 // Runs before each `npm start` / `npm run dry`: pulls the latest code from GitHub.
-// Never stops the run: offline, no git, local edits or a diverged branch → it just skips.
+// Never stops the run: offline, no git or local code edits → it just skips.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -18,7 +18,21 @@ try {
   if (dirty.length) skip(`you changed these files locally: ${dirty.join(', ')} (undo with: git checkout -- .)`);
   const before = git('rev-parse', 'HEAD');
   const lockBefore = git('rev-parse', 'HEAD:package-lock.json');
-  git('pull', '--ff-only', '--quiet');
+  // Follow GitHub's main exactly. Only tracked code is touched: .env, out/ and data/history.json
+  // are untracked, so they stay. Any local commits are kept on a backup branch first.
+  git('fetch', '--quiet', 'origin', 'main');
+  const remote = git('rev-parse', 'FETCH_HEAD');
+  if (before !== remote) {
+    let ahead = '';
+    try { ahead = git('rev-list', `${remote}..HEAD`); } catch {}
+    if (ahead) {
+      const backup = `backup-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}`;
+      git('branch', backup, before);
+      console.log(`(local commits saved on branch ${backup})`);
+    }
+    git('checkout', '--quiet', '--force', '-B', 'main', remote);
+    try { git('branch', '--quiet', '--set-upstream-to=origin/main', 'main'); } catch {}
+  }
   const after = git('rev-parse', 'HEAD');
   if (before === after) { console.log('Code is up to date.'); process.exit(0); }
   console.log(`Updated code: ${before.slice(0, 7)} → ${after.slice(0, 7)}`);
