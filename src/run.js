@@ -1,6 +1,7 @@
 // Daily run: pick products → write script → voice → render → check → upload to Drive.
 //   npm start        full run
 //   npm run dry      everything except the upload (videos stay in out/)
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
@@ -11,7 +12,7 @@ import { renderVideo, downloadImage } from './render.js';
 import { productAllowed, checkScript, checkBeforeUpload } from './checks.js';
 import { uploadToDrive } from './upload.js';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DRY = process.argv.includes('--dry');
 const today = new Date().toISOString().slice(0, 10);
 const LOG = path.join(ROOT, 'out', 'log.csv');

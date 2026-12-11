@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fmt } from './writer.js';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TEMPLATE = path.join(ROOT, 'template');
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,8 +52,8 @@ export async function renderVideo({ jobDir, product, script, voiceFile, voiceSec
   fs.writeFileSync(path.join(jobDir, 'index.html'), html);
 
   const out = path.join(jobDir, 'video.mp4');
-  const bin = path.join(ROOT, 'node_modules', '.bin', 'hyperframes');
-  execFileSync(bin, ['render', jobDir, '-o', out, '--crf', '21', '--max-bitrate', '8M', '--quiet'], { stdio: 'inherit', cwd: jobDir });
+  const bin = path.join(ROOT, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs');
+  execFileSync(process.execPath, [bin, 'render', jobDir, '-o', out, '--crf', '21', '--max-bitrate', '8M', '--quiet'], { stdio: 'inherit', cwd: jobDir });
   return { file: out, seconds: D };
 }
 

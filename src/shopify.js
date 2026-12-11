@@ -22,7 +22,9 @@ async function accessToken() {
   const text = await res.text();
   let body = {};
   try { body = JSON.parse(text); } catch {}
-  if (!res.ok || !body.access_token) throw new Error(`Shopify token ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok || !body.access_token) {
+    throw new Error(`Shopify login ${res.status}: ${text.slice(0, 300)}. Check SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (copy them again from dev.shopify.com → your app → Settings), and that the app is installed on ${domain()}.`);
+  }
   cached = { token: body.access_token, until: Date.now() + (Number(body.expires_in || 86399) - 300) * 1000 };
   return cached.token;
 }
@@ -35,6 +37,12 @@ async function gql(query, variables = {}) {
     body: JSON.stringify({ query, variables }),
   });
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) {
+    const how = config.shopify.token()
+      ? 'SHOPIFY_ADMIN_TOKEN in .env was refused. It must be an Admin API token starting with shpat_ from an admin-made custom app. If you made the app on dev.shopify.com, leave SHOPIFY_ADMIN_TOKEN empty and fill SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET instead.'
+      : 'the token from SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET was refused. Check the app is installed on the store and has read_products, read_inventory and read_orders.';
+    throw new Error(`Shopify ${res.status}: ${how} Also check SHOPIFY_DOMAIN=${domain()}.`);
+  }
   if (!res.ok || body.errors) {
     throw new Error(`Shopify ${res.status}: ${JSON.stringify(body.errors || body).slice(0, 400)}`);
   }

@@ -2,13 +2,14 @@
 //   Shopify products + orders, Gemini text, Gemini TTS (writes out/doctor-voice.wav).
 //   Add --voices to also save a sample in a few voices, to pick TTS_VOICE by ear.
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { config } from './config.js';
 import { getProducts, getUnitsSold } from './shopify.js';
 import { writeScript } from './writer.js';
 import { makeVoice } from './voice.js';
 
-const OUT = new URL('../out/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../out/', import.meta.url));
 fs.mkdirSync(OUT, { recursive: true });
 let failed = 0;
 

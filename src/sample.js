@@ -1,10 +1,11 @@
 // Renders the template with built-in sample data. No API keys needed.
 // Use it to check the design after editing template/index.html:  npm run sample
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import { renderVideo, downloadImage } from './render.js';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const jobDir = path.join(ROOT, 'out', 'sample');
 const tmp = path.join(ROOT, 'out', 'sample-product.jpg');
 fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
