@@ -45,6 +45,18 @@ ${isHealth
 }
 
 async function geminiWrite(prompt) {
+  // responseJsonSchema is the current field (standard JSON Schema). Older API versions only
+  // know responseSchema, so fall back to it if the first shape is rejected.
+  try {
+    return await geminiCall(prompt, 'responseJsonSchema');
+  } catch (err) {
+    if (!/^Gemini 400/.test(err.message)) throw err;
+    console.log(`  Gemini rejected responseJsonSchema, retrying with responseSchema (${err.message.slice(0, 120)})`);
+    return geminiCall(prompt, 'responseSchema');
+  }
+}
+
+async function geminiCall(prompt, schemaField) {
   const { geminiKey, geminiModel } = config.writer;
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
@@ -53,14 +65,25 @@ async function geminiWrite(prompt) {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.9, responseMimeType: 'application/json', responseSchema: SCHEMA },
+        generationConfig: { temperature: 0.9, responseMimeType: 'application/json', [schemaField]: SCHEMA },
       }),
     },
   );
-  const body = await res.json();
+  const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(body.error || body).slice(0, 400)}`);
-  const text = body.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
-  return JSON.parse(text);
+  const cand = body.candidates?.[0];
+  // Skip thought parts; only the answer text is JSON
+  const text = cand?.content?.parts?.filter(x => !x.thought).map(x => x.text || '').join('') || '';
+  if (!text) throw new Error(`Gemini returned no text (finishReason ${cand?.finishReason || body.promptFeedback?.blockReason || 'unknown'})`);
+  return parseJson(text);
+}
+
+/** JSON from a model reply, tolerating ```json fences or text around it. */
+function parseJson(text) {
+  try { return JSON.parse(text); } catch {}
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error(`model reply is not JSON: ${text.slice(0, 200)}`);
+  return JSON.parse(text.slice(start, end + 1));
 }
 
 async function claudeWrite(prompt) {
@@ -77,8 +100,7 @@ async function claudeWrite(prompt) {
   const body = await res.json();
   if (!res.ok) throw new Error(`Claude ${res.status}: ${JSON.stringify(body.error || body).slice(0, 400)}`);
   const text = body.content?.map(c => c.text || '').join('') || '';
-  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-  return JSON.parse(json);
+  return parseJson(text);
 }
 
 /** Script for one product. Prices are added by code, never by the AI. */

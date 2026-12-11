@@ -6,7 +6,8 @@
     "start": "node --env-file=.env src/run.js",
     "dry": "node --env-file=.env src/run.js --dry",
     "sample": "node src/sample.js",
-    "check": "npx hyperframes check out/sample"
+    "check": "npx hyperframes check out/sample",
+    "doctor": "node --env-file=.env src/doctor.js"
   },
   "dependencies": {
     "hyperframes": "0.10.34"

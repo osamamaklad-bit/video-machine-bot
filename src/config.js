@@ -11,7 +11,9 @@ const env = (key, fallback) => {
 export const config = {
   shopify: {
     domain: () => env('SHOPIFY_DOMAIN'),                 // e.g. petsfriend-5972.myshopify.com
-    token: () => env('SHOPIFY_ADMIN_TOKEN'),             // custom app Admin API token
+    token: () => env('SHOPIFY_ADMIN_TOKEN', ''),         // old admin-created custom app token (shpat_...)
+    clientId: () => env('SHOPIFY_CLIENT_ID', ''),        // or a Dev Dashboard app's client ID + secret
+    clientSecret: () => env('SHOPIFY_CLIENT_SECRET', ''),
     apiVersion: env('SHOPIFY_API_VERSION', '2026-10'),
   },
   select: {

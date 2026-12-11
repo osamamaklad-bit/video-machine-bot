@@ -55,6 +55,13 @@ src/sample.js   Renders the template with sample data, no keys (npm run sample)
 
 **First job in Claude Code: fill `.env`, run `npm run dry`, fix whatever breaks in 1–4.**
 
+### Session 2 (2026-12-11, Claude Code) — checked against current docs, not yet run with real keys
+- Shopify: products and orders queries ran fine against the live store (through the Shopify connector). Added Dev Dashboard client-credentials login (`SHOPIFY_CLIENT_ID/SECRET`) because new admin custom apps (`shpat_`) can't be created since 1 Jan 2026.
+- Gemini text: now sends `responseJsonSchema`, falls back to `responseSchema` on a 400; skips thought parts; tolerates ```json fences.
+- Gemini TTS: 3.8 TTS takes `voiceConfig.voice` and `speech_metadata.style`, and reads `text` verbatim (the old Arabic instruction prefix would have been spoken). It returns a full WAV, which the old code wrapped in a second header. Both fixed, with a fallback to the old request shape. `Kore` is a valid voice; Egyptian Arabic is supported.
+- `npm run doctor` checks each service; `npm run doctor -- --voices` saves 8 voice samples.
+- The cloud sandbox can't reach *.myshopify.com or cdn.shopify.com, so real runs happen on the user's PC.
+
 ## Next tasks, in order
 
 - [ ] Make the first real dry run pass (items 1–4 above). Listen to the voice; tune `TTS_VOICE` and the TTS style prompt.
