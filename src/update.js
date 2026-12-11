@@ -13,7 +13,7 @@ if (!fs.existsSync(new URL('../.git', import.meta.url))) skip('not a git clone')
 
 try {
   // npm install often rewrites package-lock.json; that's not a real edit, so reset it.
-  let dirty = git('status', '--porcelain', '--untracked-files=no').split('\n').filter(Boolean).map(l => l.slice(3));
+  let dirty = git('diff', '--name-only', 'HEAD').split('\n').filter(Boolean);
   if (dirty.includes('package-lock.json')) { git('checkout', '--', 'package-lock.json'); dirty = dirty.filter(f => f !== 'package-lock.json'); }
   if (dirty.length) skip(`you changed these files locally: ${dirty.join(', ')} (undo with: git checkout -- .)`);
   const before = git('rev-parse', 'HEAD');
