@@ -1,6 +1,27 @@
-// All settings come from .env (loaded with `node --env-file=.env`).
+// All settings come from .env, read here line by line. (Node's --env-file mis-reads an empty
+// value followed by a stray space: it swallows the next line as the value.)
+import fs from 'node:fs';
+
+export function loadEnv(file = new URL('../.env', import.meta.url)) {
+  if (!fs.existsSync(file)) return;
+  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq < 1) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    const q = val[0];
+    if ((q === '"' || q === "'") && val.indexOf(q, 1) > 0) val = val.slice(1, val.indexOf(q, 1));
+    else val = val.replace(/\s+#.*$/, '').trim();          // trailing comment
+    if (process.env[key] === undefined) process.env[key] = val;
+  }
+}
+loadEnv();
+
 const env = (key, fallback) => {
-  const v = process.env[key];
+  const v = process.env[key]?.trim();
   if (v === undefined || v === '') {
     if (fallback !== undefined) return fallback;
     throw new Error(`Missing setting ${key} in .env`);

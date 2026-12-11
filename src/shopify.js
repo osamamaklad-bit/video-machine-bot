@@ -39,9 +39,11 @@ async function gql(query, variables = {}) {
   const body = await res.json().catch(() => ({}));
   if (res.status === 401 || res.status === 403) {
     const how = config.shopify.token()
-      ? 'SHOPIFY_ADMIN_TOKEN in .env was refused. It must be an Admin API token starting with shpat_ from an admin-made custom app. If you made the app on dev.shopify.com, leave SHOPIFY_ADMIN_TOKEN empty and fill SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET instead.'
-      : 'the token from SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET was refused. Check the app is installed on the store and has read_products, read_inventory and read_orders.';
-    throw new Error(`Shopify ${res.status}: ${how} Also check SHOPIFY_DOMAIN=${domain()}.`);
+      ? `using SHOPIFY_ADMIN_TOKEN (starts "${config.shopify.token().slice(0, 6)}…"), which Shopify refused. For a dev.shopify.com app, empty that line in .env and use SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET.`
+      : res.status === 403
+        ? `logged in with the Client ID/secret, but the app lacks a permission. In dev.shopify.com → app → Versions, release a version with read_products, read_inventory, read_orders, then accept the update on the store.`
+        : `logged in with the Client ID/secret, but Shopify refused the token. Make sure the app is installed on ${domain()} after its latest version was released.`;
+    throw new Error(`Shopify ${res.status}: ${how} (${JSON.stringify(body.errors || '').slice(0, 150)})`);
   }
   if (!res.ok || body.errors) {
     throw new Error(`Shopify ${res.status}: ${JSON.stringify(body.errors || body).slice(0, 400)}`);
