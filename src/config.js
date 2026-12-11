@@ -48,12 +48,15 @@ export const config = {
     provider: env('WRITER', 'gemini'),                   // gemini | claude
     geminiKey: () => env('GEMINI_API_KEY'),
     geminiModel: env('GEMINI_TEXT_MODEL', 'gemini-3.8-flash'),
+    // Tried in order if the main model isn't available to the key (e.g. free tier, no billing)
+    geminiFallbacks: env('GEMINI_TEXT_FALLBACKS', 'gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash').split(',').map(s => s.trim()),
     claudeKey: () => env('ANTHROPIC_API_KEY'),
     claudeModel: env('CLAUDE_MODEL', 'claude-sonnet-5-5'),
   },
   voice: {
     enabled: env('VOICE', 'on') === 'on',
     model: env('GEMINI_TTS_MODEL', 'gemini-3.8-flash-tts'),
+    fallbacks: env('GEMINI_TTS_FALLBACKS', 'gemini-3.8-flash-lite-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts').split(',').map(s => s.trim()),
     voiceName: env('TTS_VOICE', 'Kore'),
   },
   output: {

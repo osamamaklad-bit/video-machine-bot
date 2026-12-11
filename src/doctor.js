@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { getProducts, getUnitsSold } from './shopify.js';
 import { writeScript } from './writer.js';
 import { makeVoice } from './voice.js';
+import { usedModel } from './gemini.js';
 
 const OUT = fileURLToPath(new URL('../out/', import.meta.url));
 fs.mkdirSync(OUT, { recursive: true });
@@ -32,12 +33,12 @@ await step('Shopify orders', async () => {
 await step(`Gemini text (${config.writer.provider})`, async () => {
   const s = await writeScript(product || { title: 'Rest Cat apple litter 5 L', type: 'cat litter', vendor: 'Rest Cat', compareAt: null });
   fs.writeFileSync(path.join(OUT, 'doctor-script.json'), JSON.stringify(s, null, 2));
-  return `hook "${s.hook}"`;
+  return `${usedModel('Gemini text') || config.writer.provider} → hook "${s.hook}"`;
 });
 const line = 'القطة بتاعتك تستاهل الأحسن، وإحنا في بت فريند عندنا كل اللي محتاجاه.';
-await step(`Gemini TTS (${config.voice.model}, ${config.voice.voiceName})`, async () => {
+await step(`Gemini TTS (voice ${config.voice.voiceName})`, async () => {
   const sec = await makeVoice(line, path.join(OUT, 'doctor-voice.wav'));
-  return `${sec.toFixed(1)}s → out/doctor-voice.wav`;
+  return `${usedModel('Gemini TTS')} → ${sec.toFixed(1)}s, out/doctor-voice.wav`;
 });
 
 if (process.argv.includes('--voices')) {
