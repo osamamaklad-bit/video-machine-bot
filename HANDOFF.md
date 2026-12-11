@@ -61,6 +61,8 @@ src/sample.js   Renders the template with sample data, no keys (npm run sample)
 - Gemini TTS: 3.8 TTS takes `voiceConfig.voice` and `speech_metadata.style`, and reads `text` verbatim (the old Arabic instruction prefix would have been spoken). It returns a full WAV, which the old code wrapped in a second header. Both fixed, with a fallback to the old request shape. `Kore` is a valid voice; Egyptian Arabic is supported.
 - `npm run doctor` checks each service; `npm run doctor -- --voices` saves 8 voice samples.
 - `npm start`/`npm run dry` run `src/update.js` first: `git pull --ff-only` (+ `npm install` if the lockfile changed). Skips on local edits, offline or `AUTO_UPDATE=off`; never fails the run. The PC only gets changes once they're merged to the branch it tracks (main).
+- 2026-12-11: first real `npm run dry` passed on the user's Windows PC.
+- Output option chosen by the user: Google Drive for desktop. `REELS_LOCAL_DIR` = local path of the "ريلز" folder; the worker copies `<name>.mp4` + `<name>.txt` (caption) there. `apps-script/CaptionFromTxt.gs` goes into the user's posting script; one call at the top of `scheduleReelsNow()` copies the .txt into the video's description. The Receiver remains as option 2.
 - The cloud sandbox can't reach *.myshopify.com or cdn.shopify.com, so real runs happen on the user's PC.
 
 ## Next tasks, in order

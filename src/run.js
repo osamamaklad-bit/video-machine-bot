@@ -10,7 +10,7 @@ import { writeScript, buildCaption } from './writer.js';
 import { makeVoice } from './voice.js';
 import { renderVideo, downloadImage } from './render.js';
 import { productAllowed, checkScript, checkBeforeUpload } from './checks.js';
-import { uploadToDrive } from './upload.js';
+import { uploadToDrive, saveToLocalDrive } from './upload.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DRY = process.argv.includes('--dry');
@@ -68,7 +68,9 @@ async function makeOne(product) {
   if (DRY) return { file, seconds, url: '(dry run)', caption };
 
   const name = `${product.title.split('|')[0].trim()} ${today}.mp4`;
-  const up = await uploadToDrive({ file, name, description: caption });
+  const up = config.output.reelsDir()
+    ? saveToLocalDrive({ file, name, description: caption })
+    : await uploadToDrive({ file, name, description: caption });
   saveHistory(product.id, { handle: product.handle, driveUrl: up.url, hook: script.hook });
   if (!config.output.keepLocal) fs.rmSync(jobDir, { recursive: true, force: true });
   return { file, seconds, url: up.url, caption };

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { config } from './config.js';
 
 /**
@@ -23,4 +24,22 @@ export async function uploadToDrive({ file, name, description }) {
   try { body = JSON.parse(text); } catch { throw new Error(`Receiver returned non-JSON (${res.status}): ${text.slice(0, 200)}`); }
   if (!body.ok) throw new Error(`Receiver error: ${body.error}`);
   return body; // { ok, id, url, existed }
+}
+
+/**
+ * Copy the MP4 into the "ريلز" folder synced by Google Drive for desktop, with the caption in a
+ * .txt file of the same name. The caption goes first, so it's there when the video appears.
+ */
+export function saveToLocalDrive({ file, name, description }) {
+  const dir = config.output.reelsDir();
+  if (!fs.existsSync(dir)) throw new Error(`REELS_LOCAL_DIR not found: ${dir}. Check the path to the "ريلز" folder in Google Drive on this PC.`);
+  const safe = name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const video = path.join(dir, safe);
+  const txt = video.replace(/\.mp4$/i, '') + '.txt';
+  if (fs.existsSync(video)) return { ok: true, existed: true, url: video };
+  fs.writeFileSync(txt, description, 'utf8');
+  const tmp = video + '.part';
+  fs.copyFileSync(file, tmp);
+  fs.renameSync(tmp, video);
+  return { ok: true, existed: false, url: video };
 }

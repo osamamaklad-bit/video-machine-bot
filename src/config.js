@@ -60,7 +60,10 @@ export const config = {
     voiceName: env('TTS_VOICE', 'Kore'),
   },
   output: {
-    // Apps Script receiver that saves the MP4 into the "ريلز" Drive folder
+    // Easiest: the "ريلز" folder as synced on this PC by Google Drive for desktop.
+    // If set, the video + a same-name .txt caption are copied there; the receiver is not used.
+    reelsDir: () => env('REELS_LOCAL_DIR', ''),
+    // Otherwise: Apps Script receiver that saves the MP4 into the "ريلز" Drive folder
     receiverUrl: () => env('DRIVE_RECEIVER_URL'),
     receiverSecret: () => env('DRIVE_RECEIVER_SECRET'),
     keepLocal: env('KEEP_LOCAL', 'on') === 'on',
