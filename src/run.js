@@ -15,7 +15,8 @@ import { uploadToDrive, saveToLocalDrive } from './upload.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DRY = process.argv.includes('--dry');
-const today = new Date().toISOString().slice(0, 10);
+// Local date (the PC's time zone), so "today" matches the day you see
+const today = new Date().toLocaleDateString('en-CA');
 const LOG = path.join(ROOT, 'out', 'log.csv');
 
 function log(row) {
@@ -85,6 +86,17 @@ async function makeOne(product, index) {
   });
   if (!config.output.keepLocal) fs.rmSync(jobDir, { recursive: true, force: true });
   return { file, seconds, url: up.url, caption };
+}
+
+// Run at most once a day (the scheduled task can fire at the set time and again at log-on).
+// npm start -- --force makes another batch anyway.
+if (!DRY && !process.argv.includes('--force') && fs.existsSync(LOG)) {
+  const doneToday = fs.readFileSync(LOG, 'utf8').split('\n')
+    .filter(l => l.startsWith(`"${today}"`) && l.includes('"uploaded"')).length;
+  if (doneToday >= config.select.videosPerRun) {
+    console.log(`Already made ${doneToday} video(s) today (${today}). Nothing to do. Use "npm start -- --force" to make more.`);
+    process.exit(0);
+  }
 }
 
 const products = await selectProducts();
