@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { config } from './config.js';
 import { getProducts, getUnitsSold } from './shopify.js';
+import { productAllowed } from './checks.js';
 
 const HISTORY = new URL('../data/history.json', import.meta.url);
 
@@ -28,6 +29,7 @@ export async function selectProducts() {
 
   const ranked = products
     .filter(p => !excludeTypes.includes(p.type.toLowerCase()))
+    .filter(p => !productAllowed(p))                         // health products without vet-approved claims
     .filter(p => !history[p.id] || Date.parse(history[p.id].at) < cutoff)
     .map(p => {
       const units = sold.get(p.id) || 0;
@@ -36,5 +38,5 @@ export async function selectProducts() {
     })
     .sort((a, b) => b.score - a.score);
 
-  return ranked.slice(0, videosPerRun);
+  return ranked.slice(0, videosPerRun + 3);              // spares, in case one fails
 }
