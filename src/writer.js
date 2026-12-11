@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { config } from './config.js';
+import { withModels } from './gemini.js';
 
 const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.meta.url), 'utf8'));
 
@@ -45,21 +46,26 @@ ${isHealth
 }
 
 async function geminiWrite(prompt) {
+  const { geminiModel, geminiFallbacks } = config.writer;
+  return withModels('Gemini text', [geminiModel, ...geminiFallbacks], model => geminiWriteWith(prompt, model));
+}
+
+async function geminiWriteWith(prompt, model) {
   // responseJsonSchema is the current field (standard JSON Schema). Older API versions only
   // know responseSchema, so fall back to it if the first shape is rejected.
   try {
-    return await geminiCall(prompt, 'responseJsonSchema');
+    return await geminiCall(prompt, model, 'responseJsonSchema');
   } catch (err) {
     if (!/^Gemini 400/.test(err.message)) throw err;
     console.log(`  Gemini rejected responseJsonSchema, retrying with responseSchema (${err.message.slice(0, 120)})`);
-    return geminiCall(prompt, 'responseSchema');
+    return geminiCall(prompt, model, 'responseSchema');
   }
 }
 
-async function geminiCall(prompt, schemaField) {
-  const { geminiKey, geminiModel } = config.writer;
+async function geminiCall(prompt, model, schemaField) {
+  const { geminiKey } = config.writer;
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },

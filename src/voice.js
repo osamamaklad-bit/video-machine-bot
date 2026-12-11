@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { config } from './config.js';
+import { withModels } from './gemini.js';
 
 const STYLE = 'Egyptian Arabic, warm, friendly and excited, a bit fast, like an Instagram Reels ad';
 const LEGACY_PREFIX = 'اقرأ النص ده بالعامية المصرية، بنبرة ودودة ومتحمسة وسريعة شوية زي إعلانات الريلز:\n';
 
 /** Egyptian Arabic voice-over with Gemini TTS, saved as WAV. Returns its length in seconds. */
 export async function makeVoice(text, outFile) {
-  const { model, voiceName } = config.voice;
+  const { model, fallbacks, voiceName } = config.voice;
   // Gemini 3.8 TTS reads `text` word for word and takes delivery from speech_metadata.style.
   // Older TTS models use prebuiltVoiceConfig and take the style as a spoken-instruction prefix.
   const current = {
@@ -22,14 +23,15 @@ export async function makeVoice(text, outFile) {
     },
   };
 
-  let body;
-  try {
-    body = await ttsCall(model, current);
-  } catch (err) {
-    if (!/^Gemini TTS 400/.test(err.message)) throw err;
-    console.log(`  TTS rejected the new request shape, retrying the older one (${err.message.slice(0, 120)})`);
-    body = await ttsCall(model, legacy);
-  }
+  const body = await withModels('Gemini TTS', [model, ...fallbacks], async m => {
+    try {
+      return await ttsCall(m, current);
+    } catch (err) {
+      if (!/^Gemini TTS 400/.test(err.message)) throw err;
+      console.log(`  ${m} rejected the new request shape, retrying the older one (${err.message.slice(0, 120)})`);
+      return ttsCall(m, legacy);
+    }
+  });
   const part = body.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
   if (!part) throw new Error(`Gemini TTS returned no audio (finishReason ${body.candidates?.[0]?.finishReason || 'unknown'})`);
 
