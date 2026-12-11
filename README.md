@@ -15,8 +15,12 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
    npm install
    cp .env.example .env
    ```
-2. **Shopify:** Settings → Apps → Develop apps → create an app with `read_products`,
-   `read_inventory`, `read_orders`. Put the Admin API token in `SHOPIFY_ADMIN_TOKEN`.
+2. **Shopify:** the app needs `read_products`, `read_inventory`, `read_orders`.
+   - Already have an admin-made custom app (token `shpat_...`)? Put it in `SHOPIFY_ADMIN_TOKEN`.
+   - Otherwise (new admin custom apps can't be made since 1 Jan 2026): create an app in the
+     Shopify Dev Dashboard under the same organization as the store, select those scopes,
+     install it on the store, and put its Client ID and secret in `SHOPIFY_CLIENT_ID` /
+     `SHOPIFY_CLIENT_SECRET`. The worker gets a 24-hour token by itself.
 3. **Gemini:** get a key at aistudio.google.com → `GEMINI_API_KEY`.
 4. **Drive receiver:** create a new Apps Script project, paste `apps-script/Receiver.gs`,
    follow the setup notes at the top of that file, and put its /exec URL and secret in `.env`.
@@ -29,6 +33,8 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
 | Command | What it does |
 | --- | --- |
 | `npm run sample` | Renders the template with sample data, no keys needed. Use after design edits. |
+| (auto-update) | `npm start` and `npm run dry` first run `git pull` to get the latest code from GitHub. Skipped if you edited code locally or are offline. Set `AUTO_UPDATE=off` to stop it. |
+| `npm run doctor` | Checks Shopify, Gemini text and Gemini TTS one by one. `-- --voices` also saves voice samples in `out/`. |
 | `npm run dry` | Full run, but nothing is uploaded. Videos and captions stay in `out/<date>/`. |
 | `npm start` | Full run: uploads to Drive. |
 

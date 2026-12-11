@@ -1,10 +1,37 @@
 import { config } from './config.js';
 
+let cached = null; // { token, until }
+
+/**
+ * Admin API token. Either a fixed shpat_ token from an older admin-created custom app
+ * (SHOPIFY_ADMIN_TOKEN), or a Dev Dashboard app's client ID + secret, exchanged for a
+ * 24-hour token with the client credentials grant (SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET).
+ */
+async function accessToken() {
+  const { token, clientId, clientSecret, domain } = config.shopify;
+  if (token()) return token();
+  if (cached && cached.until > Date.now()) return cached.token;
+  if (!clientId() || !clientSecret()) {
+    throw new Error('Missing Shopify login: set SHOPIFY_ADMIN_TOKEN, or SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, in .env');
+  }
+  const res = await fetch(`https://${domain()}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId(), client_secret: clientSecret() }),
+  });
+  const text = await res.text();
+  let body = {};
+  try { body = JSON.parse(text); } catch {}
+  if (!res.ok || !body.access_token) throw new Error(`Shopify token ${res.status}: ${text.slice(0, 300)}`);
+  cached = { token: body.access_token, until: Date.now() + (Number(body.expires_in || 86399) - 300) * 1000 };
+  return cached.token;
+}
+
 async function gql(query, variables = {}) {
-  const { domain, token, apiVersion } = config.shopify;
+  const { domain, apiVersion } = config.shopify;
   const res = await fetch(`https://${domain()}/admin/api/${apiVersion}/graphql.json`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token() },
+    headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': await accessToken() },
     body: JSON.stringify({ query, variables }),
   });
   const body = await res.json().catch(() => ({}));

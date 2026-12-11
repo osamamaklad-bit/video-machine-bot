@@ -2,29 +2,57 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { config } from './config.js';
 
+const STYLE = 'Egyptian Arabic, warm, friendly and excited, a bit fast, like an Instagram Reels ad';
+const LEGACY_PREFIX = 'اقرأ النص ده بالعامية المصرية، بنبرة ودودة ومتحمسة وسريعة شوية زي إعلانات الريلز:\n';
+
 /** Egyptian Arabic voice-over with Gemini TTS, saved as WAV. Returns its length in seconds. */
 export async function makeVoice(text, outFile) {
   const { model, voiceName } = config.voice;
+  // Gemini 3.8 TTS reads `text` word for word and takes delivery from speech_metadata.style.
+  // Older TTS models use prebuiltVoiceConfig and take the style as a spoken-instruction prefix.
+  const current = {
+    contents: [{ role: 'user', parts: [{ text, speech_metadata: { style: STYLE } }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: voiceName } } },
+  };
+  const legacy = {
+    contents: [{ role: 'user', parts: [{ text: LEGACY_PREFIX + text }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+    },
+  };
+
+  let body;
+  try {
+    body = await ttsCall(model, current);
+  } catch (err) {
+    if (!/^Gemini TTS 400/.test(err.message)) throw err;
+    console.log(`  TTS rejected the new request shape, retrying the older one (${err.message.slice(0, 120)})`);
+    body = await ttsCall(model, legacy);
+  }
+  const part = body.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+  if (!part) throw new Error(`Gemini TTS returned no audio (finishReason ${body.candidates?.[0]?.finishReason || 'unknown'})`);
+
+  const data = Buffer.from(part.inlineData.data, 'base64');
+  const mime = part.inlineData.mimeType || '';
+  if (data.subarray(0, 4).toString('latin1') === 'RIFF') {
+    fs.writeFileSync(outFile, data);                       // already a WAV file
+  } else {
+    const rate = Number((mime.match(/rate=(\d+)/) || [])[1] || 24000); // raw 16-bit mono PCM
+    fs.writeFileSync(outFile, wav(data, rate));
+  }
+  return duration(outFile);
+}
+
+async function ttsCall(model, payload) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.writer.geminiKey() },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: `اقرأ النص ده بالعامية المصرية، بنبرة ودودة ومتحمسة وسريعة شوية زي إعلانات الريلز:\n${text}` }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-      },
-    }),
+    body: JSON.stringify(payload),
   });
-  const body = await res.json();
+  const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Gemini TTS ${res.status}: ${JSON.stringify(body.error || body).slice(0, 400)}`);
-  const part = body.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-  if (!part) throw new Error('Gemini TTS returned no audio');
-
-  const pcm = Buffer.from(part.inlineData.data, 'base64');
-  const rate = Number((part.inlineData.mimeType.match(/rate=(\d+)/) || [])[1] || 24000);
-  fs.writeFileSync(outFile, wav(pcm, rate));
-  return duration(outFile);
+  return body;
 }
 
 function wav(pcm, rate) {
