@@ -43,7 +43,7 @@ export function pickCreative(product, i, musicDir) {
   const music = tracks.length ? nextOf(tracks, 'music', i) : null;
   return {
     style: nextOf(STYLES, 'style', i),
-    hook: product.compareAt && i === 0 ? 'offer' : nextOf(hookOptions, 'hookStyle', i),
+    hook: product.compareAt ? 'offer' : nextOf(hookOptions, 'hookStyle', i),
     music,
     musicFile: music ? path.join(musicDir, music) : null,
     sticker: stickerFor(product),
