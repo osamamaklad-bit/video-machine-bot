@@ -1,0 +1,119 @@
+import fs from 'node:fs';
+import { config } from './config.js';
+
+const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.meta.url), 'utf8'));
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    hook: { type: 'string', description: 'First words on screen, max 8 words' },
+    lines: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3, description: '3 short benefit lines, max 9 words each' },
+    cta: { type: 'string', description: 'Call to action, max 5 words' },
+    voiceover: { type: 'string', description: 'Spoken script, 30 to 45 words' },
+    caption: { type: 'string', description: 'Post caption body, 2 to 4 short lines, no hashtags' },
+    hashtags: { type: 'array', items: { type: 'string' }, minItems: 4, maxItems: 8 },
+  },
+  required: ['hook', 'lines', 'cta', 'voiceover', 'caption', 'hashtags'],
+};
+
+function buildPrompt(p) {
+  const type = p.type.toLowerCase();
+  const isHealth = claims.health_types.includes(type);
+  const approved = claims.approved[type] || [];
+  return `أنت كاتب إعلانات لمتجر PetFriend في مصر (مستلزمات قطط وكلاب، وعنده عيادة بيطرية).
+اكتب سكريبت فيديو ريلز قصير (15 ثانية) بالعامية المصرية للمنتج ده:
+
+- اسم المنتج: ${p.title}
+- النوع: ${p.type || 'غير محدد'}
+- الماركة: ${p.vendor || 'غير محددة'}
+${p.compareAt ? '- عليه خصم دلوقتي' : ''}
+
+القواعد:
+- hook: جملة تشد في أول ثانيتين، 8 كلمات بالكتير. سؤال أو مشكلة يعرفها صاحب القطة/الكلب.
+- lines: 3 مميزات قصيرة، كل واحدة 9 كلمات بالكتير، عملية ومن اسم المنتج ونوعه بس. متخترعش مواصفات مش مذكورة.
+- cta: دعوة للشراء 5 كلمات بالكتير.
+- voiceover: النص اللي هيتقري بصوت، من 30 لـ 45 كلمة، عامية مصرية طبيعية، من غير أرقام ولا أسعار.
+- caption: كابشن البوست، من 2 لـ 4 سطور قصيرة، وآخر سطر بالظبط: "اطلب دلوقتي من اللينك في البايو 🛒". من غير هاشتاجات.
+- hashtags: من 4 لـ 8 هاشتاجات، أولهم #PetFriend، ومن غير مسافات جوه الهاشتاج.
+- ممنوع تكتب أي سعر أو رقم خصم: السعر بيتحط أوتوماتيك من المتجر.
+${isHealth
+    ? `- ده منتج صحي/بيطري: ممنوع أي ادعاء علاجي. مسموح بس بالجمل دي أو معناها: ${approved.join(' | ') || 'لا شيء — اتكلم عن سهولة الاستخدام والمتابعة مع الطبيب البيطري'}.`
+    : '- ممنوع أي ادعاءات صحية أو طبية.'}
+- ممنوع الكلمات دي: ${claims.blocked.join('، ')}.
+
+رجّع JSON بس بالمفاتيح: hook, lines, cta, voiceover, caption, hashtags.`;
+}
+
+async function geminiWrite(prompt) {
+  const { geminiKey, geminiModel } = config.writer;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.9, responseMimeType: 'application/json', responseSchema: SCHEMA },
+      }),
+    },
+  );
+  const body = await res.json();
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(body.error || body).slice(0, 400)}`);
+  const text = body.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  return JSON.parse(text);
+}
+
+async function claudeWrite(prompt) {
+  const { claudeKey, claudeModel } = config.writer;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': claudeKey(), 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: claudeModel,
+      max_tokens: 1200,
+      messages: [{ role: 'user', content: prompt + '\nرجّع JSON صالح فقط من غير أي كلام قبله أو بعده.' }],
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${JSON.stringify(body.error || body).slice(0, 400)}`);
+  const text = body.content?.map(c => c.text || '').join('') || '';
+  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  return JSON.parse(json);
+}
+
+/** Script for one product. Prices are added by code, never by the AI. */
+export async function writeScript(product) {
+  const prompt = buildPrompt(product);
+  const raw = config.writer.provider === 'claude' ? await claudeWrite(prompt) : await geminiWrite(prompt);
+  return normalize(raw);
+}
+
+export function normalize(s) {
+  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const tags = (s.hashtags || [])
+    .map(t => '#' + String(t).replace(/^#+/, '').replace(/\s+/g, '_'))
+    .filter((t, i, a) => t.length > 1 && a.indexOf(t) === i);
+  if (!tags.some(t => /^#petfriend$/i.test(t))) tags.unshift('#PetFriend');
+  return {
+    hook: clean(s.hook),
+    lines: (s.lines || []).slice(0, 3).map(clean),
+    cta: clean(s.cta),
+    voiceover: clean(s.voiceover),
+    caption: String(s.caption || '').trim(),
+    hashtags: tags.slice(0, 8),
+  };
+}
+
+/** Final post caption: AI body + price line from Shopify + hashtags. */
+export function buildCaption(script, product) {
+  const price = product.compareAt
+    ? `💰 السعر: ${fmt(product.price)} جنيه بدل ${fmt(product.compareAt)}`
+    : `💰 السعر: ${fmt(product.price)} جنيه`;
+  const body = script.caption.split('\n');
+  const ctaIdx = body.findIndex(l => /اللينك في البايو/.test(l));
+  if (ctaIdx >= 0) body.splice(ctaIdx, 0, price);
+  else body.push(price);
+  return body.join('\n') + '\n\n' + script.hashtags.join(' ');
+}
+
+export const fmt = n => (Number.isInteger(n) ? String(n) : n.toFixed(2));

@@ -1,0 +1,15 @@
+{
+  "_note": "Your vet clinic fills this in. 'blocked' words stop a video. 'approved' lists the only health claims allowed per product type.",
+  "blocked": [
+    "يعالج", "علاج نهائي", "يشفي", "شفاء", "مضمون 100%", "بدل الدكتور", "من غير دكتور",
+    "بدون استشارة", "آمن تماما", "آمن تمامًا", "بدون أي آثار جانبية", "أفضل من البيطري"
+  ],
+  "approved": {
+    "no fleas cats": ["يحمي من البراغيث حسب تعليمات الاستخدام", "استشر الطبيب البيطري قبل الاستخدام"],
+    "de-worming": ["لطرد الديدان حسب جرعة الطبيب البيطري"],
+    "supplements": ["مكمل غذائي يدعم صحة حيوانك"],
+    "cat litter": [],
+    "cat dry food": []
+  },
+  "health_types": ["no fleas cats", "no fleas dogs", "de-worming", "supplements", "medicine"]
+}

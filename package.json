@@ -1,0 +1,18 @@
+{
+  "name": "petfriend-video",
+  "version": "1.0.0",
+  "description": "PetFriend Stores automated video pipeline",
+  "scripts": {
+    "start": "node --env-file=.env src/run.js",
+    "dry": "node --env-file=.env src/run.js --dry",
+    "sample": "node src/sample.js",
+    "check": "npx hyperframes check out/sample"
+  },
+  "dependencies": {
+    "hyperframes": "0.10.34"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  }
+}

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Cairo"; font-weight: 400; src: url("assets/fonts/cairo-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+      @font-face { font-family: "Cairo"; font-weight: 700; src: url("assets/fonts/cairo-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+      @font-face { font-family: "Cairo"; font-weight: 900; src: url("assets/fonts/cairo-arabic-900-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+      @font-face { font-family: "Cairo"; font-weight: 400; src: url("assets/fonts/cairo-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+      @font-face { font-family: "Cairo"; font-weight: 700; src: url("assets/fonts/cairo-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+      @font-face { font-family: "Cairo"; font-weight: 900; src: url("assets/fonts/cairo-latin-900-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+
+      /* PetFriend brand kit */
+      :root {
+        --red: #e3041c;
+        --aqua: #8ef5fc;
+        --blush: #ffeeeb;
+        --white: #ffffff;
+        --ink: #111111;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--blush); }
+      #root { position: relative; width: 1080px; height: 1920px; font-family: "Cairo", sans-serif; color: var(--ink); overflow: hidden; }
+      .clip { position: absolute; inset: 0; }
+
+      .blob { position: absolute; border-radius: 50%; }
+      #blob-a { width: 900px; height: 900px; background: var(--aqua); opacity: 0.55; top: -260px; left: -320px; }
+      #blob-b { width: 700px; height: 700px; background: var(--white); opacity: 0.8; bottom: 120px; right: -260px; }
+
+      #brand { position: absolute; top: 96px; width: 100%; text-align: center; font-size: 40px; font-weight: 900; color: var(--red); letter-spacing: 1px; direction: ltr; }
+
+      #hook { position: absolute; top: 170px; left: 70px; right: 70px; text-align: center; font-size: 84px; line-height: 1.25; font-weight: 900; }
+
+      #card { position: absolute; top: 400px; left: 100px; width: 880px; height: 880px; mix-blend-mode: multiply; }
+      #product { width: 100%; height: 100%; object-fit: contain; }
+
+      #badge { position: absolute; top: 520px; left: 90px; width: 270px; height: 270px; border-radius: 50%; background: var(--red); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-8deg); box-shadow: 0 18px 40px rgba(227, 4, 28, 0.28); }
+      #price { font-size: 76px; font-weight: 900; line-height: 1; }
+      #currency { font-size: 34px; font-weight: 700; line-height: 1.3; }
+      #old-price { font-size: 34px; font-weight: 700; text-decoration: line-through; opacity: 0.8; line-height: 1.2; }
+
+      #lines { position: absolute; top: 1290px; left: 80px; right: 80px; height: 230px; }
+      .line { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--white); border-radius: 36px; padding: 0 48px; font-size: 58px; line-height: 1.3; font-weight: 700; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08); }
+
+      #endcard { background: var(--red); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 28px; padding: 0 90px; }
+      #cta { font-size: 96px; font-weight: 900; line-height: 1.2; }
+      #end-name { font-size: 46px; font-weight: 700; opacity: 0.95; }
+      #url { font-size: 52px; font-weight: 900; direction: ltr; background: var(--white); color: var(--red); padding: 10px 44px; border-radius: 60px; }
+      #end-brand { font-size: 44px; font-weight: 900; direction: ltr; color: var(--aqua); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{D}}" data-width="1080" data-height="1920">
+      <div id="scene" class="clip" data-start="0" data-duration="{{D}}" data-track-index="0">
+        <div id="blob-a" class="blob"></div>
+        <div id="blob-b" class="blob"></div>
+        <div id="brand">PetFriend</div>
+        <h1 id="hook">{{HOOK}}</h1>
+        <div id="card"><img id="product" src="assets/product.jpg" alt="" /></div>
+        <div id="badge">
+          <div id="price">{{PRICE}}</div>
+          <div id="currency">جنيه</div>
+          <div id="old-price" style="{{OLD_PRICE_STYLE}}">{{OLD_PRICE}}</div>
+        </div>
+        <div id="lines">
+          <div class="line" id="l1">{{L1}}</div>
+          <div class="line" id="l2">{{L2}}</div>
+          <div class="line" id="l3">{{L3}}</div>
+        </div>
+      </div>
+      <div id="endcard" class="clip" data-start="{{END_AT}}" data-duration="{{END_LEN}}" data-track-index="1">
+        <div id="cta">{{CTA}}</div>
+        <div id="end-name">{{NAME}}</div>
+        <div id="url">petfriendstores.com</div>
+        <div id="end-brand">PetFriend</div>
+      </div>
+      {{AUDIO}}
+    </div>
+    <script>
+      const D = {{D}};
+      const END = {{END_AT}};
+      const lineStart = 2.6;
+      const step = (END - lineStart) / 3;
+
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Background drift for the whole film
+      tl.fromTo("#blob-a", { x: 0, y: 0 }, { x: 60, y: 40, duration: D, ease: "none" }, 0);
+      tl.fromTo("#blob-b", { x: 0, y: 0 }, { x: -50, y: -30, duration: D, ease: "none" }, 0);
+
+      // Hook and product
+      tl.fromTo("#brand", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.1);
+      tl.fromTo("#hook", { opacity: 0, y: -60, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.2);
+      tl.fromTo("#card", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.6)" }, 0.5);
+      tl.fromTo("#product", { scale: 1 }, { scale: 1.07, duration: END - 1.3, ease: "none" }, 1.3);
+
+      // Price badge
+      tl.fromTo("#badge", { opacity: 0, scale: 0.2, rotation: -40 }, { opacity: 1, scale: 1, rotation: -8, duration: 0.6, ease: "back.out(2)" }, 1.6);
+      tl.to("#badge", { scale: 1.08, duration: 0.25, yoyo: true, repeat: 1, ease: "power1.inOut" }, lineStart + step * 2);
+
+      // Benefit lines, one at a time
+      ["#l1", "#l2", "#l3"].forEach((id, i) => {
+        const t = lineStart + i * step;
+        tl.fromTo(id, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, t);
+        if (i < 2) tl.to(id, { opacity: 0, y: -30, duration: 0.3, ease: "power2.in" }, t + step - 0.3);
+      });
+
+      // End card
+      tl.fromTo("#endcard", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "power3.out" }, END);
+      tl.fromTo("#cta", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.8)" }, END + 0.3);
+      tl.fromTo(["#end-name", "#url", "#end-brand"], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.15, ease: "power2.out" }, END + 0.6);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

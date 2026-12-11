@@ -1,0 +1,95 @@
+import { config } from './config.js';
+
+async function gql(query, variables = {}) {
+  const { domain, token, apiVersion } = config.shopify;
+  const res = await fetch(`https://${domain()}/admin/api/${apiVersion}/graphql.json`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token() },
+    body: JSON.stringify({ query, variables }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.errors) {
+    throw new Error(`Shopify ${res.status}: ${JSON.stringify(body.errors || body).slice(0, 400)}`);
+  }
+  return body.data;
+}
+
+const PRODUCTS_QUERY = `
+query($after: String, $q: String) {
+  products(first: 100, after: $after, query: $q) {
+    nodes {
+      id title handle productType vendor totalInventory onlineStoreUrl
+      featuredMedia { preview { image { url } } }
+      variants(first: 1) { nodes { price compareAtPrice } }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+/** Active products with an image and enough stock. */
+export async function getProducts() {
+  const out = [];
+  let after = null;
+  const q = `status:active inventory_total:>=${config.select.minStock}`;
+  do {
+    const data = await gql(PRODUCTS_QUERY, { after, q });
+    for (const p of data.products.nodes) {
+      const img = p.featuredMedia?.preview?.image?.url;
+      const v = p.variants.nodes[0];
+      if (!img || !v) continue;
+      const price = Number(v.price);
+      const compareAt = Number(v.compareAtPrice || 0);
+      out.push({
+        id: p.id,
+        title: p.title,
+        handle: p.handle,
+        type: p.productType || '',
+        vendor: p.vendor || '',
+        stock: p.totalInventory,
+        image: img,
+        price,
+        compareAt: compareAt > price ? compareAt : null,
+        url: p.onlineStoreUrl || `${config.storeUrl}/products/${p.handle}`,
+      });
+    }
+    after = data.products.pageInfo.hasNextPage ? data.products.pageInfo.endCursor : null;
+  } while (after);
+  return out;
+}
+
+const ORDERS_QUERY = `
+query($after: String, $q: String) {
+  orders(first: 100, after: $after, query: $q) {
+    nodes { lineItems(first: 50) { nodes { quantity product { id } } } }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+/** Units sold per product id over the last N days. */
+export async function getUnitsSold(days) {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const sold = new Map();
+  let after = null;
+  let pages = 0;
+  do {
+    const data = await gql(ORDERS_QUERY, { after, q: `created_at:>='${since}' -status:cancelled` });
+    for (const o of data.orders.nodes) {
+      for (const li of o.lineItems.nodes) {
+        if (!li.product) continue;
+        sold.set(li.product.id, (sold.get(li.product.id) || 0) + li.quantity);
+      }
+    }
+    after = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
+    pages++;
+  } while (after && pages < 20);
+  return sold;
+}
+
+/** Fresh price and stock for one product, re-checked just before upload. */
+export async function getProductNow(id) {
+  const data = await gql(`query($id: ID!) { product(id: $id) {
+    status totalInventory variants(first: 1) { nodes { price compareAtPrice } } } }`, { id });
+  const p = data.product;
+  const v = p.variants.nodes[0];
+  return { status: p.status, stock: p.totalInventory, price: Number(v.price), compareAt: Number(v.compareAtPrice || 0) };
+}
