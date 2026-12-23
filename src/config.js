@@ -42,6 +42,7 @@ export const config = {
     minStock: Number(env('MIN_STOCK', '15')),
     salesDays: Number(env('SALES_DAYS', '30')),
     repeatAfterDays: Number(env('REPEAT_AFTER_DAYS', '21')),  // don't remake a product's video sooner
+    sameKindDays: Number(env('SAME_KIND_DAYS', '7')),         // prefer a kind (litter, toy, dog treats…) not shown for this long
     excludeTypes: env('EXCLUDE_PRODUCT_TYPES', '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
   },
   writer: {

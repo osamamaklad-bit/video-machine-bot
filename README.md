@@ -39,9 +39,14 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
 | `npm run sample -- --all` | Renders all 4 looks (blush, red, aqua, clean). `--style red` for one, `--photo file.jpg` to use your own photo. |
 | `npm run dry` | Full run, but nothing is uploaded. Videos and captions stay in `out/<date>/`. |
 | `npm start` | Full run: uploads to Drive. |
+| `npm test` | Tests for the product rotation and the caption checks, no keys needed. |
 
 Every run appends a line to `out/log.csv`. `data/history.json` stops the same product
 being remade within `REPEAT_AFTER_DAYS`.
+
+Products are picked for variety first, then sales (`src/variety.js`): a kind of product with no video
+in the last `SAME_KIND_DAYS` (7), then cats and dogs in turn. These are preferences, so a day when
+nothing fits them all still gets a video.
 
 ## Daily schedule
 
@@ -62,6 +67,7 @@ and watch `out/sample/video.mp4`.
 - Any price or number the AI wrote that isn't in the product title (prices come from Shopify only)
 - Blocked phrases from `data/claims.json`
 - Text too long for the screen, missing Arabic, empty fields
+- Leaked AI output: code symbols, letters from other languages, English words that aren't in the product name (broken hashtags are dropped and replaced)
 - Health products with no vet-approved claims
 - Price, offer, stock or status that changed in Shopify since the script was written
 - Videos over 45 MB

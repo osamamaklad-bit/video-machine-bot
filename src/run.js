@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { selectProducts, saveHistory } from './select.js';
+import { classify, pickNext } from './variety.js';
 import { pickCreative } from './creative.js';
-import { writeScript, buildCaption } from './writer.js';
+import { writeScript, buildCaption, BadReply } from './writer.js';
 import { makeVoice } from './voice.js';
 import { renderVideo, downloadImage } from './render.js';
 import { productAllowed, checkScript, checkBeforeUpload } from './checks.js';
@@ -29,9 +30,14 @@ function log(row) {
 async function goodScript(product, hookStyle) {
   let last = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const script = await writeScript(product, hookStyle, last);
-    last = checkScript(script, product);
-    if (!last.length) return script;
+    try {
+      const script = await writeScript(product, hookStyle, last);
+      last = checkScript(script, product);
+      if (!last.length) return script;
+    } catch (err) {
+      if (!(err instanceof BadReply)) throw err;
+      last = [err.message];
+    }
     console.log(`  script attempt ${attempt} rejected: ${last.join('; ')}`);
   }
   throw new Error(`no script passed the checks: ${last.join('; ')}`);
@@ -81,7 +87,7 @@ async function makeOne(product, index) {
     ? saveToLocalDrive({ file, name, description: caption })
     : await uploadToDrive({ file, name, description: caption });
   saveHistory(product.id, {
-    handle: product.handle, driveUrl: up.url, hook: script.hook,
+    handle: product.handle, title: product.title, type: product.type, driveUrl: up.url, hook: script.hook,
     style: creative.style, hookStyle: creative.hook, music: creative.music,
   });
   if (!config.output.keepLocal) fs.rmSync(jobDir, { recursive: true, force: true });
@@ -99,20 +105,25 @@ if (!DRY && !process.argv.includes('--force') && fs.existsSync(LOG)) {
   }
 }
 
-const products = await selectProducts();
-if (!products.length) {
+const { candidates, recent } = await selectProducts();
+if (!candidates.length) {
   console.log('No product qualifies today (stock, history or exclusions).');
   process.exit(0);
 }
 
 let ok = 0, tried = 0;
-for (const p of products) {
-  if (ok >= config.select.videosPerRun || tried >= config.select.videosPerRun + 3) break;
+const left = [...candidates];
+// 3 spare tries, in case a product fails
+while (left.length && ok < config.select.videosPerRun && tried < config.select.videosPerRun + 3) {
+  const p = pickNext(left, recent, { sameKindDays: config.select.sameKindDays });
+  left.splice(left.indexOf(p), 1);
   const index = tried++;
-  console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)`);
+  const { pet, kind } = classify(p);
+  console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)\n  kind: ${kind}, for: ${pet}`);
   try {
     const r = await makeOne(p, index);
     ok++;
+    recent.unshift({ pet, kind, at: Date.now() });
     console.log(`  ✓ ${r.seconds}s video → ${r.url}\n  local: ${r.file}`);
     log({ title: p.title, handle: p.handle, result: DRY ? 'dry' : 'uploaded', seconds: r.seconds, url: r.url });
   } catch (err) {
