@@ -108,7 +108,7 @@ export async function checkBeforeUpload(product, videoFile) {
 
   const now = await getProductNow(product.id);
   if (now.status !== 'ACTIVE') problems.push(`product is now ${now.status}`);
-  if (now.stock < config.select.minStock) problems.push(`stock dropped to ${now.stock}`);
+  if (now.stock < (product.offer ? config.select.offerMinStock : config.select.minStock)) problems.push(`stock dropped to ${now.stock}`);
   if (now.price !== product.price) problems.push(`price changed from ${product.price} to ${now.price}`);
   const nowCompare = now.compareAt > now.price ? now.compareAt : null;
   if (nowCompare !== product.compareAt) problems.push('offer price changed');

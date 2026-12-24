@@ -152,15 +152,21 @@ export function normalize(s, product) {
   };
 }
 
-/** Final post caption: AI body + price line from Shopify + hashtags. */
+/** Final post caption: AI body + price (and near expiry) from Shopify + hashtags. */
 export function buildCaption(script, product) {
   const price = product.compareAt
     ? `💰 السعر: ${fmt(product.price)} جنيه بدل ${fmt(product.compareAt)}`
     : `💰 السعر: ${fmt(product.price)} جنيه`;
+  const facts = [price];
+  // Near-expiry stock is sold cheaper for that reason, so the buyer is told the date (from Shopify)
+  if (product.expiry && (product.tags || []).includes('expiry_near')) {
+    const [y, m] = product.expiry.split('-');
+    facts.push(`📅 الصلاحية لحد ${Number(m)}/${y}`);
+  }
   const body = script.caption.split('\n');
   const ctaIdx = body.findIndex(l => /اللينك في البايو/.test(l));
-  if (ctaIdx >= 0) body.splice(ctaIdx, 0, price);
-  else body.push(price);
+  if (ctaIdx >= 0) body.splice(ctaIdx, 0, ...facts);
+  else body.push(...facts);
   return body.join('\n') + '\n\n' + script.hashtags.join(' ');
 }
 

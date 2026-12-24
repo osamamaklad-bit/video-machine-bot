@@ -51,18 +51,56 @@ async function gql(query, variables = {}) {
   return body.data;
 }
 
-const PRODUCTS_QUERY = `
-query($after: String, $q: String) {
-  products(first: 100, after: $after, query: $q) {
-    nodes {
-      id title handle productType vendor totalInventory onlineStoreUrl tags
+const PRODUCT_FIELDS = `
+      id title handle status productType vendor totalInventory onlineStoreUrl tags
       featuredMedia { preview { image { url } } }
       media(first: 6) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 1) { nodes { price compareAtPrice } }
+      expiry: metafield(namespace: "custom", key: "expiry_date") { value }`;
+
+const PRODUCTS_QUERY = `
+query($after: String, $q: String) {
+  products(first: 100, after: $after, query: $q) {
+    nodes {${PRODUCT_FIELDS}
     }
     pageInfo { hasNextPage endCursor }
   }
 }`;
+
+const COLLECTION_QUERY = `
+query($after: String, $handle: String!) {
+  collectionByIdentifier(identifier: { handle: $handle }) {
+    products(first: 100, after: $after) {
+      nodes {${PRODUCT_FIELDS}
+      }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`;
+
+/** The worker's product shape, or null when there is no photo or price. */
+export function toProduct(p) {
+  const img = p.featuredMedia?.preview?.image?.url;
+  const v = p.variants.nodes[0];
+  if (!img || !v) return null;
+  const price = Number(v.price);
+  const compareAt = Number(v.compareAtPrice || 0);
+  return {
+    id: p.id,
+    title: p.title,
+    handle: p.handle,
+    type: p.productType || '',
+    tags: p.tags || [],
+    vendor: p.vendor || '',
+    stock: p.totalInventory,
+    image: img,
+    images: [img, ...(p.media?.nodes || []).map(m => m.image?.url).filter(u => u && u !== img)].slice(0, 4),
+    price,
+    compareAt: compareAt > price ? compareAt : null,
+    expiry: p.expiry?.value || null, // YYYY-MM-DD
+    url: p.onlineStoreUrl || `${config.storeUrl}/products/${p.handle}`,
+  };
+}
 
 /** Active products with an image and enough stock. */
 export async function getProducts() {
@@ -71,28 +109,22 @@ export async function getProducts() {
   const q = `status:active inventory_total:>=${config.select.minStock}`;
   do {
     const data = await gql(PRODUCTS_QUERY, { after, q });
-    for (const p of data.products.nodes) {
-      const img = p.featuredMedia?.preview?.image?.url;
-      const v = p.variants.nodes[0];
-      if (!img || !v) continue;
-      const price = Number(v.price);
-      const compareAt = Number(v.compareAtPrice || 0);
-      out.push({
-        id: p.id,
-        title: p.title,
-        handle: p.handle,
-        type: p.productType || '',
-        tags: p.tags || [],
-        vendor: p.vendor || '',
-        stock: p.totalInventory,
-        image: img,
-        images: [img, ...(p.media?.nodes || []).map(m => m.image?.url).filter(u => u && u !== img)].slice(0, 4),
-        price,
-        compareAt: compareAt > price ? compareAt : null,
-        url: p.onlineStoreUrl || `${config.storeUrl}/products/${p.handle}`,
-      });
-    }
+    out.push(...data.products.nodes.map(toProduct).filter(Boolean));
     after = data.products.pageInfo.hasNextPage ? data.products.pageInfo.endCursor : null;
+  } while (after);
+  return out;
+}
+
+/** Active products in a collection, whatever their stock. Read on every run, so it follows the store. */
+export async function getCollectionProducts(handle) {
+  const out = [];
+  let after = null;
+  do {
+    const data = await gql(COLLECTION_QUERY, { after, handle });
+    if (!data.collectionByIdentifier) throw new Error(`no collection with the handle "${handle}"`);
+    const { nodes, pageInfo } = data.collectionByIdentifier.products;
+    out.push(...nodes.filter(p => p.status === 'ACTIVE').map(toProduct).filter(Boolean));
+    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
   return out;
 }

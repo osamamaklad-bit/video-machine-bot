@@ -31,7 +31,7 @@ no unapproved health claims.
 
 ```
 src/select.js   Shopify products → scored by 30-day units sold (+ offer bonus), stock ≥ MIN_STOCK, not repeated within 21 days
-src/variety.js  Picks among them: a kind not shown for 7 days, then cats/dogs in turn, then score
+src/variety.js  Picks among them: offers collection first, then a kind not shown for 7 days, then cats/dogs in turn, then score
 src/writer.js   Script JSON: hook, 3 lines, cta, voiceover, caption, hashtags. Price line added by code, never by AI
 src/checks.js   Rejects numbers not in the product title, blocked claims, text too long, missing Arabic;
                 health products skipped until data/claims.json has approved claims; final price/stock/status re-check

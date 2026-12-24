@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { config } from './config.js';
 import { getProducts, getUnitsSold } from './shopify.js';
+import { getOffers, offerProblem, readHistory } from './select.js';
 import { writeScript } from './writer.js';
 import { makeVoice } from './voice.js';
 import { usedModel } from './gemini.js';
@@ -24,6 +25,11 @@ await step('Shopify products', async () => {
   const ps = await getProducts();
   product = ps[0];
   return `${ps.length} active products with stock ≥ ${config.select.minStock}${product ? `, e.g. "${product.title}" ${product.price} EGP` : ''}`;
+});
+await step('Offers collection', async () => {
+  const offers = await getOffers();
+  const history = readHistory();
+  return `${offers.length} products${offers.map(p => `\n    - ${p.title}: ${offerProblem(p, history) || 'ready, goes first'}`).join('')}`;
 });
 await step('Shopify orders', async () => {
   const sold = await getUnitsSold(config.select.salesDays);

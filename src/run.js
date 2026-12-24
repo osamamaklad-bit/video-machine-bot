@@ -115,11 +115,11 @@ let ok = 0, tried = 0;
 const left = [...candidates];
 // 3 spare tries, in case a product fails
 while (left.length && ok < config.select.videosPerRun && tried < config.select.videosPerRun + 3) {
-  const p = pickNext(left, recent, { sameKindDays: config.select.sameKindDays });
+  const p = pickNext(left, recent, { sameKindDays: config.select.sameKindDays, offerKindDays: config.select.offerKindDays });
   left.splice(left.indexOf(p), 1);
   const index = tried++;
   const { pet, kind } = classify(p);
-  console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)\n  kind: ${kind}, for: ${pet}`);
+  console.log(`\n▶ ${p.title}  (${p.price} EGP, sold ${p.units} in ${config.select.salesDays} days)\n  kind: ${kind}, for: ${pet}${p.offer ? ', from the offers collection' : ''}`);
   try {
     const r = await makeOne(p, index);
     ok++;

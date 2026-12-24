@@ -54,20 +54,21 @@ const localDay = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), 
 
 /**
  * The best next product. The rules are preferences, so there is a pick whenever there is a product:
+ *  0. products from the offers collection (`offer: true`), unless the same kind had a video in the last `offerKindDays` days
  *  1. a kind with no video in the last `sameKindDays` days (if all had one: the kind used longest ago)
  *  2. the other pet than the last cat-only or dog-only video, then products for both pets
  *  3. the highest score (sales)
  */
-export function pickNext(products, recent, { sameKindDays = 7, now = Date.now() } = {}) {
+export function pickNext(products, recent, { sameKindDays = 7, offerKindDays = 3, now = Date.now() } = {}) {
   const lastPet = recent.find(r => r.pet !== 'both')?.pet;
   const rank = p => {
     const { pet, kind } = classify(p);
     const last = recent.find(r => r.kind === kind);
     const age = last ? localDay(now) - localDay(last.at) : Infinity;
     const petRank = !lastPet ? 0 : pet === 'both' ? 1 : pet === lastPet ? 2 : 0;
-    return [age >= sameKindDays ? 0 : sameKindDays - age, petRank, -p.score];
+    return [p.offer && age >= offerKindDays ? 0 : 1, age >= sameKindDays ? 0 : sameKindDays - age, petRank, -p.score];
   };
   return products
     .map(p => ({ p, r: rank(p) }))
-    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2])[0]?.p || null;
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2] || a.r[3] - b.r[3])[0]?.p || null;
 }
