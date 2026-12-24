@@ -44,7 +44,13 @@ Shopify ──► select ──► script (Gemini/Claude) ──► checks ─�
 Every run appends a line to `out/log.csv`. `data/history.json` stops the same product
 being remade within `REPEAT_AFTER_DAYS`.
 
-Products are picked for variety first, then sales (`src/variety.js`): a kind of product with no video
+Products in the "Can't say No" Deals collection (عروض لا تقاوم) go first. It's read from Shopify on every
+run. An offer needs a real discount, `OFFER_MIN_STOCK` (5) in stock, over 30 days to expiry, no video in
+the last `OFFER_REPEAT_DAYS` (10), and no video of the same kind in the last `OFFER_KIND_DAYS` (3).
+Health products there still need the clinic's approved claims. `npm run doctor` lists each offer and
+why it can or can't go first. Set `OFFERS_COLLECTION` to another handle, or `off`.
+
+The rest are picked for variety first, then sales (`src/variety.js`): a kind of product with no video
 in the last `SAME_KIND_DAYS` (7), then cats and dogs in turn. These are preferences, so a day when
 nothing fits them all still gets a video.
 

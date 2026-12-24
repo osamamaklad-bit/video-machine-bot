@@ -43,6 +43,11 @@ export const config = {
     salesDays: Number(env('SALES_DAYS', '30')),
     repeatAfterDays: Number(env('REPEAT_AFTER_DAYS', '21')),  // don't remake a product's video sooner
     sameKindDays: Number(env('SAME_KIND_DAYS', '7')),         // prefer a kind (litter, toy, dog treats…) not shown for this long
+    // Products in this Shopify collection ("Can't say No" Deals = عروض لا تقاوم) go first. Its handle; "off" = no priority
+    offersCollection: env('OFFERS_COLLECTION', 'cant-say-no-deals'),
+    offerMinStock: Number(env('OFFER_MIN_STOCK', '5')),       // offers often clear the last pieces, so less stock is fine
+    offerRepeatDays: Number(env('OFFER_REPEAT_DAYS', '10')),  // an offer can come back sooner than other products
+    offerKindDays: Number(env('OFFER_KIND_DAYS', '3')),       // no priority if the same kind had a video this recently
     excludeTypes: env('EXCLUDE_PRODUCT_TYPES', '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
   },
   writer: {
