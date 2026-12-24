@@ -10,7 +10,7 @@ const DIGITS = /[0-9٠-٩۰-۹]+/g;
 // product needs vet-approved claims in data/claims.json before it gets a video.
 const HEALTH = {
   deworming: /de-?worm|wormx|drontal|prazi|tenizol|milbemax|ديدان|طارد/i,
-  fleas: /flea|tick|parasit|mites|no fleas|spot-?on|pipette|revolution|simparica|nexgard|bravecto|frontline|fipet|kafrobeed|bars for dogs|براغيث|قراد|حشرات/i,
+  fleas: /flea|\bticks?\b|parasit|mites|no fleas|spot-?on|pipette|revolution|simparica|nexgard|bravecto|frontline|fipet|kafrobeed|bars for dogs|براغيث|قراد|حشرات/i,
   supplements: /supplement|vitamin|immun|calm|cod liver|omega|مكمل|فيتامين/i,
   medicine: /medicine|tablet|\btabs?\b|drops|ointment|antibiotic|syrup|دواء|علاج|أقراص|نقط/i,
   'vet diet': /renal|urinary|hepatic|gastro|prescription|veterinary diet|royal canin/i,
@@ -38,6 +38,28 @@ export function approvedClaims(product) {
   return cat && claims.vet_approved ? claims.approved[cat] || [] : [];
 }
 
+// AI "thinking" or code that leaks into the text, e.g. `#PetFriend法','#قطط'] // wait, let's fix…`
+const CODE = /[{}[\]<>`\\_=#|]|\/\/|\*\*|['"]\s*,\s*['"]/;
+const OTHER_SCRIPT = /[^\P{L}\p{Script=Arabic}\p{Script=Latin}ـ]/u;
+const LATIN = /\p{Script=Latin}+/gu;
+const TECH_TAG = /config|json|undefined|null|string|array|hashtag|caption|typo/i;
+
+/** Leaked code or foreign text in one field, as a plain sentence, or null. Latin words are fine if the product has them. */
+function leak(text, product) {
+  if (CODE.test(text)) return 'contains code or symbols; write plain Arabic text only';
+  if (OTHER_SCRIPT.test(text)) return 'contains letters that are not Arabic or English';
+  const words = t => (String(t || '').toLowerCase().match(LATIN) || []);
+  const known = new Set(['petfriend', 'pet', 'friend', 'stores', ...words(product.title), ...words(product.vendor), ...words(product.type)]);
+  const odd = words(text).filter(w => !known.has(w));
+  return odd.length ? `contains English words that are not in the product name (${odd.slice(0, 5).join(', ')})` : null;
+}
+
+/** A clean hashtag: one Arabic or English word (underscores allowed), and no made-up brand tag like #PetFriendConfig. */
+export function goodHashtag(tag) {
+  return tag.length <= 31 && /^#[\p{Script=Arabic}\p{Script=Latin}\p{M}\p{N}_]+$/u.test(tag) && /\p{L}/u.test(tag)
+    && !TECH_TAG.test(tag) && !(/^#petfriend./i.test(tag) && !/^#petfriend_?stores$/i.test(tag));
+}
+
 /** Problems with a script, as a list of plain sentences (empty = pass). */
 export function checkScript(script, product) {
   const problems = [];
@@ -48,6 +70,11 @@ export function checkScript(script, product) {
     if (!v) problems.push(`${k} is empty`);
     else if (!ARABIC.test(v)) problems.push(`${k} is not in Arabic`);
   }
+  for (const [k, v] of Object.entries(fields)) {
+    const problem = v && leak(v, product);
+    if (problem) problems.push(`${k} ${problem}`);
+  }
+  for (const t of script.hashtags) if (!goodHashtag(t)) problems.push(`bad hashtag ${t.slice(0, 40)}`);
   if (script.lines.length !== 3) problems.push('there must be exactly 3 lines');
 
   // Fit on screen

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { config } from './config.js';
 import { withModels } from './gemini.js';
 import { HOOKS } from './creative.js';
-import { healthCategory, approvedClaims } from './checks.js';
+import { classify } from './variety.js';
+import { healthCategory, approvedClaims, goodHashtag } from './checks.js';
 
 const claims = JSON.parse(fs.readFileSync(new URL('../data/claims.json', import.meta.url), 'utf8'));
 
@@ -38,6 +39,7 @@ ${p.compareAt ? '- عليه خصم دلوقتي' : ''}
 - voiceover: النص اللي هيتقري بصوت، من 30 لـ 45 كلمة، عامية مصرية طبيعية، من غير أرقام ولا أسعار.
 - caption: كابشن البوست، من 2 لـ 4 سطور قصيرة، وآخر سطر بالظبط: "اطلب دلوقتي من اللينك في البايو 🛒". من غير هاشتاجات.
 - hashtags: من 4 لـ 8 هاشتاجات، أولهم #PetFriend، ومن غير مسافات جوه الهاشتاج.
+- كل خانة فيها النص النهائي بس: من غير تفكير أو تصحيح أو أكواد، ومن غير كلام إنجليزي غير اسم المنتج والماركة.
 - ممنوع تكتب أي سعر أو رقم خصم: السعر بيتحط أوتوماتيك من المتجر.
 ${isHealth
     ? `- ده منتج صحي/بيطري: ممنوع أي ادعاء علاجي. مسموح بس بالجمل دي أو معناها: ${approved.join(' | ') || 'لا شيء — اتكلم عن سهولة الاستخدام والمتابعة مع الطبيب البيطري'}.`
@@ -87,12 +89,16 @@ async function geminiCall(prompt, model, schemaField) {
   return parseJson(text);
 }
 
+/** The model answered, but not with a usable script. Worth asking again. */
+export class BadReply extends Error {}
+
 /** JSON from a model reply, tolerating ```json fences or text around it. */
 function parseJson(text) {
   try { return JSON.parse(text); } catch {}
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
-  if (start < 0 || end < start) throw new Error(`model reply is not JSON: ${text.slice(0, 200)}`);
-  return JSON.parse(text.slice(start, end + 1));
+  if (start < 0 || end < start) throw new BadReply(`model reply is not JSON: ${text.slice(0, 200)}`);
+  try { return JSON.parse(text.slice(start, end + 1)); }
+  catch (err) { throw new BadReply(`model reply is not valid JSON: ${err.message}`); }
 }
 
 async function claudeWrite(prompt) {
@@ -116,22 +122,33 @@ async function claudeWrite(prompt) {
 export async function writeScript(product, hookStyle = 'question', feedback = []) {
   const prompt = buildPrompt(product, hookStyle, feedback);
   const raw = config.writer.provider === 'claude' ? await claudeWrite(prompt) : await geminiWrite(prompt);
-  return normalize(raw);
+  return normalize(raw, product);
 }
 
-export function normalize(s) {
+// Used when the AI's hashtags are thrown out
+const SAFE_TAGS = {
+  cat: ['#قطط', '#مستلزمات_قطط', '#رعاية_القطط', '#حيوانات_أليفة'],
+  dog: ['#كلاب', '#مستلزمات_كلاب', '#رعاية_الكلاب', '#حيوانات_أليفة'],
+  both: ['#قطط', '#كلاب', '#حيوانات_أليفة', '#مستلزمات_حيوانات'],
+};
+
+/** Tidy the AI's script. Broken hashtags are dropped; broken text is left for checkScript to reject. */
+export function normalize(s, product) {
   const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
-  const tags = (s.hashtags || [])
+  const list = v => (Array.isArray(v) ? v : []);
+  const tags = list(s.hashtags)
     .map(t => '#' + String(t).replace(/^#+/, '').replace(/\s+/g, '_'))
-    .filter((t, i, a) => t.length > 1 && a.indexOf(t) === i);
-  if (!tags.some(t => /^#petfriend$/i.test(t))) tags.unshift('#PetFriend');
+    .filter(t => goodHashtag(t) && !/^#petfriend$/i.test(t));
+  if (tags.length < 3) tags.push(...SAFE_TAGS[classify(product).pet]);
   return {
     hook: clean(s.hook),
-    lines: (s.lines || []).slice(0, 3).map(clean),
+    lines: list(s.lines).slice(0, 3).map(clean),
     cta: clean(s.cta).length <= 25 ? clean(s.cta) : 'اطلبه دلوقتي',
     voiceover: clean(s.voiceover),
-    caption: String(s.caption || '').trim(),
-    hashtags: tags.slice(0, 8),
+    // Hashtags are added after the price, so any inside the body are removed
+    caption: String(s.caption || '').replace(/\\n/g, '\n').replace(/#[\p{L}\p{M}\p{N}_]+/gu, '')
+      .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(),
+    hashtags: ['#PetFriend', ...new Set(tags)].slice(0, 8),
   };
 }
 
